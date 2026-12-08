@@ -189,12 +189,21 @@ def label_clause(var, out):
             f'BIND(COALESCE({out}_en, {out}_mul) AS {out})')
 
 
+# Clubs named after a city: "FC Tokyo", "Paris FC", "Los Angeles FC" keep their FC, otherwise they
+# would read as the city itself. And "D.C. United" mustn't become just "United".
+CITY_CLUBS = {"Los Angeles", "Tokyo", "Paris", "Yokohama", "Gifu", "Toronto", "Charlotte", "San Diego",
+              "New York City", "Austin", "Nashville", "Montréal", "Seoul", "Cincinnati", "Dallas", "Imabari", "Ryukyu"}
+
+
 def short_club(name):
-    prev = None
+    full, prev = name, None
     while prev != name:
         prev = name
         name = CLUB_STRIP.sub("", name).strip(" ,")
-    return name or prev
+    name = name or prev
+    if name in CITY_CLUBS or name in ("United", "City", "Club", "Athletic"):
+        return re.sub(r"Football Club|Fútbol Club", "FC", full)
+    return name
 
 
 def ascii_key(s):
@@ -367,7 +376,7 @@ def main():
         current = max(open_spells, key=lambda x: x[0] or 0)[1] if open_spells else None
         cur_name = short_club(T[current]["label"]) if active and current else None
         if len(clubs) > MAX_CLUBS:  # keep the file small, but never drop the current club
-            clubs = clubs[:MAX_CLUBS] if cur_name in clubs[:MAX_CLUBS] else clubs[:MAX_CLUBS - 1] + [cur_name]
+            clubs = clubs[:MAX_CLUBS] if not cur_name or cur_name in clubs[:MAX_CLUBS] else clubs[:MAX_CLUBS - 1] + [cur_name]
         rows.append({"qid": i, "sl": cand[i], "name": d["name"].strip(), "country": d["country"],
                      "pos": pos, "born": d["born"], "clubs": clubs, "active": active,
                      "current": current, "cur_name": cur_name,
@@ -456,20 +465,28 @@ HEX = re.compile(r"^[0-9A-Fa-f]{6}$")
 NOT_SENIOR_NATIONAL = re.compile(r"women|under|\bU-?\d|olympic|amateur|futsal|beach|\bB\b|youth|reserve", re.I)
 
 
+# Wikidata often stores plain web colours ("FF0000"): use real kit tones instead
+KIT_TONES = {"FF0000": "D7182A", "FFFF00": "FFD400", "00FF00": "1E9E4A", "0000FF": "1D3FA6", "000080": "14215E",
+             "00008B": "14215E", "800000": "7A1E2C", "008000": "0E7C3A", "006400": "0E5C32", "FFA500": "F28C28",
+             "800080": "5B2A86", "00FFFF": "3CB8E0", "87CEEB": "7CC4EA", "ADD8E6": "8CC8EC", "808080": "8A949E",
+             "C0C0C0": "B8C0C8", "FF00FF": "D6338C", "FFC0CB": "F4A6C0", "000000": "151515", "A52A2A": "8C2A2A",
+             "FFD700": "F2C230", "4169E1": "2F5FC4", "DC143C": "C8102E", "8B0000": "7A1420"}
+
+
 def pick_colors(hexes):
     """Two kit colours from Wikidata's list: a strong main colour first, then a contrasting one."""
     seen = []
     for h in hexes:
-        h = "#" + h.upper()
+        h = "#" + KIT_TONES.get(h.upper(), h.upper())
         if h not in seen:
             seen.append(h)
     if not seen:
         return None
     light = lambda h: sum(int(h[i:i + 2], 16) for i in (1, 3, 5)) / 3 > 200
-    strong = [h for h in seen if not light(h) and h != "#000000"] or seen
+    strong = [h for h in seen if not light(h) and h != "#151515"] or seen
     main = strong[0]
     rest = [h for h in seen if h != main]
-    return [main, rest[0] if rest else ("#FFFFFF" if not light(main) else "#1B1B1B")]
+    return [main, rest[0] if rest else ("#FFFFFF" if not light(main) else "#151515")]
 
 
 def get_kits(club_qid, nation_qid):
@@ -480,7 +497,9 @@ def get_kits(club_qid, nation_qid):
     nt_of = {}
     for part in chunks(sorted(set(nation_qid.values())), 200):
         for r in sparql(f"""SELECT ?c ?nt ?lab WHERE {{ VALUES ?c {{ {values(part)} }}
-              ?nt wdt:P31 wd:Q6979593 ; wdt:P17 ?c . ?nt rdfs:label ?lab FILTER(LANG(?lab)="en") }}"""):
+              VALUES ?type {{ wd:Q6979593 wd:Q135408445 }} ?nt wdt:P31 ?type .
+              {{ ?nt wdt:P17 ?c }} UNION {{ ?nt wdt:P1532 ?c }}
+              ?nt rdfs:label ?lab FILTER(LANG(?lab)="en") }}"""):
             lab = val(r, "lab")
             if "national" in lab.lower() and not NOT_SENIOR_NATIONAL.search(lab):
                 nt_of.setdefault(qid(r, "c"), qid(r, "nt"))
