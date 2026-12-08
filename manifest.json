@@ -1,0 +1,26 @@
+{
+  "name": "Mystery Player – Football Quiz",
+  "short_name": "Mystery Player",
+  "description": "Guess the mystery footballer in 8 tries. Daily puzzle, 1,000 players, 6 languages.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f6c36",
+  "theme_color": "#0f6c36",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%230f6c36%22/%3E%3Cg%20transform%3D%22translate%28256%20270%29%20scale%280.8%29%20translate%28-256%20-256%29%22%3E%3Cpath%20d%3D%22M176%2064%20L96%2096%20L16%20200%20L96%20260%20L136%20228%20L136%20464%20L376%20464%20L376%20228%20L416%20260%20L496%20200%20L416%2096%20L336%2064%20Q256%20128%20176%2064Z%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M176%2064%20Q256%20128%20336%2064%22%20fill%3D%22none%22%20stroke%3D%22%23f2c300%22%20stroke-width%3D%2218%22/%3E%3Ctext%20x%3D%22256%22%20y%3D%22400%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%20Black%2CArial%2Csans-serif%22%20font-weight%3D%22900%22%20font-size%3D%22210%22%20fill%3D%22%230f6c36%22%3E%3F%3C/text%3E%3C/g%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%220%22%20fill%3D%22%230f6c36%22/%3E%3Cg%20transform%3D%22translate%28256%20270%29%20scale%280.62%29%20translate%28-256%20-256%29%22%3E%3Cpath%20d%3D%22M176%2064%20L96%2096%20L16%20200%20L96%20260%20L136%20228%20L136%20464%20L376%20464%20L376%20228%20L416%20260%20L496%20200%20L416%2096%20L336%2064%20Q256%20128%20176%2064Z%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M176%2064%20Q256%20128%20336%2064%22%20fill%3D%22none%22%20stroke%3D%22%23f2c300%22%20stroke-width%3D%2218%22/%3E%3Ctext%20x%3D%22256%22%20y%3D%22400%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%20Black%2CArial%2Csans-serif%22%20font-weight%3D%22900%22%20font-size%3D%22210%22%20fill%3D%22%230f6c36%22%3E%3F%3C/text%3E%3C/g%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

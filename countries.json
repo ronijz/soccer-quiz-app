@@ -1,0 +1,742 @@
+{
+"Algeria": {
+"flag": "🇩🇿",
+"cont": "AF",
+"en": "Algeria",
+"zh": "阿尔及利亚",
+"hi": "अल्जीरिया",
+"es": "Argelia",
+"ar": "الجزائر",
+"fr": "Algérie"
+},
+"Argentina": {
+"flag": "🇦🇷",
+"cont": "SA",
+"en": "Argentina",
+"zh": "阿根廷",
+"hi": "अर्जेण्टीना",
+"es": "Argentina",
+"ar": "الأرجنتين",
+"fr": "Argentine"
+},
+"Australia": {
+"flag": "🇦🇺",
+"cont": "OC",
+"en": "Australia",
+"zh": "澳大利亚",
+"hi": "ऑस्ट्रेलिया",
+"es": "Australia",
+"ar": "أستراليا",
+"fr": "Australie"
+},
+"Austria": {
+"flag": "🇦🇹",
+"cont": "EU",
+"en": "Austria",
+"zh": "奥地利",
+"hi": "ऑस्ट्रिया",
+"es": "Austria",
+"ar": "النمسا",
+"fr": "Autriche"
+},
+"Belgium": {
+"flag": "🇧🇪",
+"cont": "EU",
+"en": "Belgium",
+"zh": "比利时",
+"hi": "बेल्जियम",
+"es": "Bélgica",
+"ar": "بلجيكا",
+"fr": "Belgique"
+},
+"Bosnia and Herzegovina": {
+"flag": "🇧🇦",
+"cont": "EU",
+"en": "Bosnia and Herzegovina",
+"zh": "波斯尼亚和黑塞哥维那",
+"hi": "बोस्निया और हर्ज़ेगोविना",
+"es": "Bosnia y Herzegovina",
+"ar": "البوسنة والهرسك",
+"fr": "Bosnie-Herzégovine"
+},
+"Brazil": {
+"flag": "🇧🇷",
+"cont": "SA",
+"en": "Brazil",
+"zh": "巴西",
+"hi": "ब्राज़ील",
+"es": "Brasil",
+"ar": "البرازيل",
+"fr": "Brésil"
+},
+"Bulgaria": {
+"flag": "🇧🇬",
+"cont": "EU",
+"en": "Bulgaria",
+"zh": "保加利亚",
+"hi": "बुल्गारिया",
+"es": "Bulgaria",
+"ar": "بلغاريا",
+"fr": "Bulgarie"
+},
+"Cameroon": {
+"flag": "🇨🇲",
+"cont": "AF",
+"en": "Cameroon",
+"zh": "喀麦隆",
+"hi": "कैमरुन",
+"es": "Camerún",
+"ar": "الكاميرون",
+"fr": "Cameroun"
+},
+"Canada": {
+"flag": "🇨🇦",
+"cont": "NA",
+"en": "Canada",
+"zh": "加拿大",
+"hi": "कनाडा",
+"es": "Canadá",
+"ar": "كندا",
+"fr": "Canada"
+},
+"Cape Verde": {
+"flag": "🇨🇻",
+"cont": "AF",
+"en": "Cape Verde",
+"zh": "佛得角",
+"hi": "केप वर्दे",
+"es": "Cabo Verde",
+"ar": "الرأس الأخضر",
+"fr": "Cap-Vert"
+},
+"Central African Republic": {
+"flag": "🇨🇫",
+"cont": "AF",
+"en": "Central African Republic",
+"zh": "中非共和国",
+"hi": "मध्य अफ़्रीकी गणराज्य",
+"es": "República Centroafricana",
+"ar": "جمهورية إفريقيا الوسطى",
+"fr": "République centrafricaine"
+},
+"Chile": {
+"flag": "🇨🇱",
+"cont": "SA",
+"en": "Chile",
+"zh": "智利",
+"hi": "चिली",
+"es": "Chile",
+"ar": "تشيلي",
+"fr": "Chili"
+},
+"Colombia": {
+"flag": "🇨🇴",
+"cont": "SA",
+"en": "Colombia",
+"zh": "哥伦比亚",
+"hi": "कोलम्बिया",
+"es": "Colombia",
+"ar": "كولومبيا",
+"fr": "Colombie"
+},
+"Costa Rica": {
+"flag": "🇨🇷",
+"cont": "NA",
+"en": "Costa Rica",
+"zh": "哥斯达黎加",
+"hi": "कोस्टा रिका",
+"es": "Costa Rica",
+"ar": "كوستاريكا",
+"fr": "Costa Rica"
+},
+"Croatia": {
+"flag": "🇭🇷",
+"cont": "EU",
+"en": "Croatia",
+"zh": "克罗地亚",
+"hi": "क्रोएशिया",
+"es": "Croacia",
+"ar": "كرواتيا",
+"fr": "Croatie"
+},
+"Czech Republic": {
+"flag": "🇨🇿",
+"cont": "EU",
+"en": "Czech Republic",
+"zh": "捷克",
+"hi": "चेक गणराज्य",
+"es": "República Checa",
+"ar": "جمهورية التشيك",
+"fr": "Tchéquie"
+},
+"Democratic Republic of the Congo": {
+"flag": "🇨🇩",
+"cont": "AF",
+"en": "Democratic Republic of the Congo",
+"zh": "刚果民主共和国",
+"hi": "कांगो लोकतान्त्रिक गणराज्य",
+"es": "República Democrática del Congo",
+"ar": "جمهورية الكونغو الديمقراطية",
+"fr": "République démocratique du Congo"
+},
+"Denmark": {
+"flag": "🇩🇰",
+"cont": "EU",
+"en": "Denmark",
+"zh": "丹麦",
+"hi": "डेनमार्क",
+"es": "Dinamarca",
+"ar": "الدنمارك",
+"fr": "Danemark"
+},
+"Dominican Republic": {
+"flag": "🇩🇴",
+"cont": "NA",
+"en": "Dominican Republic",
+"zh": "多米尼加",
+"hi": "डोमिनिकन गणराज्य",
+"es": "República Dominicana",
+"ar": "جمهورية الدومينيكان",
+"fr": "République dominicaine"
+},
+"Ecuador": {
+"flag": "🇪🇨",
+"cont": "SA",
+"en": "Ecuador",
+"zh": "厄瓜多尔",
+"hi": "इक्वाडोर",
+"es": "Ecuador",
+"ar": "الإكوادور",
+"fr": "Équateur"
+},
+"Egypt": {
+"flag": "🇪🇬",
+"cont": "AF",
+"en": "Egypt",
+"zh": "埃及",
+"hi": "मिस्र",
+"es": "Egipto",
+"ar": "مصر",
+"fr": "Égypte"
+},
+"England": {
+"flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+"cont": "EU",
+"en": "England",
+"zh": "英格兰",
+"hi": "इंग्लैण्ड",
+"es": "Inglaterra",
+"ar": "إنجلترا",
+"fr": "Angleterre"
+},
+"Finland": {
+"flag": "🇫🇮",
+"cont": "EU",
+"en": "Finland",
+"zh": "芬兰",
+"hi": "फ़िनलैण्ड",
+"es": "Finlandia",
+"ar": "فنلندا",
+"fr": "Finlande"
+},
+"France": {
+"flag": "🇫🇷",
+"cont": "EU",
+"en": "France",
+"zh": "法国",
+"hi": "फ़्रान्स",
+"es": "Francia",
+"ar": "فرنسا",
+"fr": "France"
+},
+"Gabon": {
+"flag": "🇬🇦",
+"cont": "AF",
+"en": "Gabon",
+"zh": "加蓬",
+"hi": "गबॉन",
+"es": "Gabón",
+"ar": "الغابون",
+"fr": "Gabon"
+},
+"Georgia": {
+"flag": "🇬🇪",
+"cont": "EU",
+"en": "Georgia",
+"zh": "格鲁吉亚",
+"hi": "जॉर्जिया",
+"es": "Georgia",
+"ar": "جورجيا",
+"fr": "Géorgie"
+},
+"Germany": {
+"flag": "🇩🇪",
+"cont": "EU",
+"en": "Germany",
+"zh": "德国",
+"hi": "जर्मनी",
+"es": "Alemania",
+"ar": "ألمانيا",
+"fr": "Allemagne"
+},
+"Ghana": {
+"flag": "🇬🇭",
+"cont": "AF",
+"en": "Ghana",
+"zh": "加纳",
+"hi": "घाना",
+"es": "Ghana",
+"ar": "غانا",
+"fr": "Ghana"
+},
+"Guinea": {
+"flag": "🇬🇳",
+"cont": "AF",
+"en": "Guinea",
+"zh": "几内亚",
+"hi": "गिनी",
+"es": "Guinea",
+"ar": "غينيا",
+"fr": "Guinée"
+},
+"Hungary": {
+"flag": "🇭🇺",
+"cont": "EU",
+"en": "Hungary",
+"zh": "匈牙利",
+"hi": "हंगरी",
+"es": "Hungría",
+"ar": "المجر",
+"fr": "Hongrie"
+},
+"Iceland": {
+"flag": "🇮🇸",
+"cont": "EU",
+"en": "Iceland",
+"zh": "冰岛",
+"hi": "आइसलैण्ड",
+"es": "Islandia",
+"ar": "آيسلندا",
+"fr": "Islande"
+},
+"India": {
+"flag": "🇮🇳",
+"cont": "AS",
+"en": "India",
+"zh": "印度",
+"hi": "भारत",
+"es": "India",
+"ar": "الهند",
+"fr": "Inde"
+},
+"Iran": {
+"flag": "🇮🇷",
+"cont": "AS",
+"en": "Iran",
+"zh": "伊朗",
+"hi": "ईरान",
+"es": "Irán",
+"ar": "إيران",
+"fr": "Iran"
+},
+"Ireland": {
+"flag": "🇮🇪",
+"cont": "EU",
+"en": "Ireland",
+"zh": "爱尔兰",
+"hi": "आयरलैण्ड",
+"es": "Irlanda",
+"ar": "أيرلندا",
+"fr": "Irlande"
+},
+"Italy": {
+"flag": "🇮🇹",
+"cont": "EU",
+"en": "Italy",
+"zh": "意大利",
+"hi": "इटली",
+"es": "Italia",
+"ar": "إيطاليا",
+"fr": "Italie"
+},
+"Ivory Coast": {
+"flag": "🇨🇮",
+"cont": "AF",
+"en": "Ivory Coast",
+"zh": "科特迪瓦",
+"hi": "कोत दिव्वार",
+"es": "Costa de Marfil",
+"ar": "ساحل العاج",
+"fr": "Côte d'Ivoire"
+},
+"Japan": {
+"flag": "🇯🇵",
+"cont": "AS",
+"en": "Japan",
+"zh": "日本",
+"hi": "जापान",
+"es": "Japón",
+"ar": "اليابان",
+"fr": "Japon"
+},
+"Liberia": {
+"flag": "🇱🇷",
+"cont": "AF",
+"en": "Liberia",
+"zh": "利比里亚",
+"hi": "लाइबेरिया",
+"es": "Liberia",
+"ar": "ليبيريا",
+"fr": "Liberia"
+},
+"Mexico": {
+"flag": "🇲🇽",
+"cont": "NA",
+"en": "Mexico",
+"zh": "墨西哥",
+"hi": "मेक्सिको",
+"es": "México",
+"ar": "المكسيك",
+"fr": "Mexique"
+},
+"Montenegro": {
+"flag": "🇲🇪",
+"cont": "EU",
+"en": "Montenegro",
+"zh": "黑山",
+"hi": "मोंटेनेग्रो",
+"es": "Montenegro",
+"ar": "الجبل الأسود",
+"fr": "Monténégro"
+},
+"Morocco": {
+"flag": "🇲🇦",
+"cont": "AF",
+"en": "Morocco",
+"zh": "摩洛哥",
+"hi": "मोरक्को",
+"es": "Marruecos",
+"ar": "المغرب",
+"fr": "Maroc"
+},
+"Netherlands": {
+"flag": "🇳🇱",
+"cont": "EU",
+"en": "Netherlands",
+"zh": "荷兰",
+"hi": "नीदरलैण्ड",
+"es": "Países Bajos",
+"ar": "هولندا",
+"fr": "Pays-Bas"
+},
+"New Zealand": {
+"flag": "🇳🇿",
+"cont": "OC",
+"en": "New Zealand",
+"zh": "新西兰",
+"hi": "न्यूज़ीलैण्ड",
+"es": "Nueva Zelanda",
+"ar": "نيوزيلندا",
+"fr": "Nouvelle-Zélande"
+},
+"Nigeria": {
+"flag": "🇳🇬",
+"cont": "AF",
+"en": "Nigeria",
+"zh": "尼日利亚",
+"hi": "नाइजीरिया",
+"es": "Nigeria",
+"ar": "نيجيريا",
+"fr": "Nigeria"
+},
+"North Macedonia": {
+"flag": "🇲🇰",
+"cont": "EU",
+"en": "North Macedonia",
+"zh": "北马其顿",
+"hi": "उत्तर मैसिडोनिया",
+"es": "Macedonia del Norte",
+"ar": "مقدونيا الشمالية",
+"fr": "Macédoine du Nord"
+},
+"Norway": {
+"flag": "🇳🇴",
+"cont": "EU",
+"en": "Norway",
+"zh": "挪威",
+"hi": "नॉर्वे",
+"es": "Noruega",
+"ar": "النرويج",
+"fr": "Norvège"
+},
+"Panama": {
+"flag": "🇵🇦",
+"cont": "NA",
+"en": "Panama",
+"zh": "巴拿马",
+"hi": "पनामा",
+"es": "Panamá",
+"ar": "بنما",
+"fr": "Panama"
+},
+"Paraguay": {
+"flag": "🇵🇾",
+"cont": "SA",
+"en": "Paraguay",
+"zh": "巴拉圭",
+"hi": "पैराग्वे",
+"es": "Paraguay",
+"ar": "باراغواي",
+"fr": "Paraguay"
+},
+"Peru": {
+"flag": "🇵🇪",
+"cont": "SA",
+"en": "Peru",
+"zh": "秘鲁",
+"hi": "पेरू",
+"es": "Perú",
+"ar": "بيرو",
+"fr": "Pérou"
+},
+"Poland": {
+"flag": "🇵🇱",
+"cont": "EU",
+"en": "Poland",
+"zh": "波兰",
+"hi": "पोलैंड",
+"es": "Polonia",
+"ar": "بولندا",
+"fr": "Pologne"
+},
+"Portugal": {
+"flag": "🇵🇹",
+"cont": "EU",
+"en": "Portugal",
+"zh": "葡萄牙",
+"hi": "पुर्तगाल",
+"es": "Portugal",
+"ar": "البرتغال",
+"fr": "Portugal"
+},
+"Romania": {
+"flag": "🇷🇴",
+"cont": "EU",
+"en": "Romania",
+"zh": "罗马尼亚",
+"hi": "रोमानिया",
+"es": "Rumania",
+"ar": "رومانيا",
+"fr": "Roumanie"
+},
+"Russia": {
+"flag": "🇷🇺",
+"cont": "EU",
+"en": "Russia",
+"zh": "俄罗斯",
+"hi": "रूस",
+"es": "Rusia",
+"ar": "روسيا",
+"fr": "Russie"
+},
+"Saudi Arabia": {
+"flag": "🇸🇦",
+"cont": "AS",
+"en": "Saudi Arabia",
+"zh": "沙特阿拉伯",
+"hi": "सऊदी अरब",
+"es": "Arabia Saudí",
+"ar": "السعودية",
+"fr": "Arabie saoudite"
+},
+"Scotland": {
+"flag": "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+"cont": "EU",
+"en": "Scotland",
+"zh": "苏格兰",
+"hi": "स्कॉट्लैण्ड",
+"es": "Escocia",
+"ar": "إسكتلندا",
+"fr": "Écosse"
+},
+"Senegal": {
+"flag": "🇸🇳",
+"cont": "AF",
+"en": "Senegal",
+"zh": "塞内加尔",
+"hi": "सेनेगल",
+"es": "Senegal",
+"ar": "السنغال",
+"fr": "Sénégal"
+},
+"Serbia": {
+"flag": "🇷🇸",
+"cont": "EU",
+"en": "Serbia",
+"zh": "塞尔维亚",
+"hi": "सर्बिया",
+"es": "Serbia",
+"ar": "صربيا",
+"fr": "Serbie"
+},
+"Slovakia": {
+"flag": "🇸🇰",
+"cont": "EU",
+"en": "Slovakia",
+"zh": "斯洛伐克",
+"hi": "स्लोवाकिया",
+"es": "Eslovaquia",
+"ar": "سلوفاكيا",
+"fr": "Slovaquie"
+},
+"Slovenia": {
+"flag": "🇸🇮",
+"cont": "EU",
+"en": "Slovenia",
+"zh": "斯洛文尼亚",
+"hi": "स्लोवेनिया",
+"es": "Eslovenia",
+"ar": "سلوفينيا",
+"fr": "Slovénie"
+},
+"South Korea": {
+"flag": "🇰🇷",
+"cont": "AS",
+"en": "South Korea",
+"zh": "大韩民国",
+"hi": "दक्षिण कोरिया",
+"es": "Corea del Sur",
+"ar": "كوريا الجنوبية",
+"fr": "Corée du Sud"
+},
+"Soviet Union": {
+"flag": "🇸🇺",
+"cont": "EU",
+"en": "Soviet Union",
+"zh": "苏联",
+"hi": "सोवियत संघ",
+"es": "Unión Soviética",
+"ar": "الاتحاد السوفيتي",
+"fr": "Union soviétique"
+},
+"Spain": {
+"flag": "🇪🇸",
+"cont": "EU",
+"en": "Spain",
+"zh": "西班牙",
+"hi": "स्पेन",
+"es": "España",
+"ar": "إسبانيا",
+"fr": "Espagne"
+},
+"Sweden": {
+"flag": "🇸🇪",
+"cont": "EU",
+"en": "Sweden",
+"zh": "瑞典",
+"hi": "स्वीडन",
+"es": "Suecia",
+"ar": "السويد",
+"fr": "Suède"
+},
+"Switzerland": {
+"flag": "🇨🇭",
+"cont": "EU",
+"en": "Switzerland",
+"zh": "瑞士",
+"hi": "स्विट्ज़रलैण्ड",
+"es": "Suiza",
+"ar": "سويسرا",
+"fr": "Suisse"
+},
+"Thailand": {
+"flag": "🇹🇭",
+"cont": "AS",
+"en": "Thailand",
+"zh": "泰国",
+"hi": "थाईलैंड",
+"es": "Tailandia",
+"ar": "تايلاند",
+"fr": "Thaïlande"
+},
+"Togo": {
+"flag": "🇹🇬",
+"cont": "AF",
+"en": "Togo",
+"zh": "多哥",
+"hi": "टोगो",
+"es": "Togo",
+"ar": "توغو",
+"fr": "Togo"
+},
+"Turkey": {
+"flag": "🇹🇷",
+"cont": "EU",
+"en": "Turkey",
+"zh": "土耳其",
+"hi": "तुर्की",
+"es": "Turquía",
+"ar": "تركيا",
+"fr": "Turquie"
+},
+"Ukraine": {
+"flag": "🇺🇦",
+"cont": "EU",
+"en": "Ukraine",
+"zh": "乌克兰",
+"hi": "यूक्रेन",
+"es": "Ucrania",
+"ar": "أوكرانيا",
+"fr": "Ukraine"
+},
+"United States": {
+"flag": "🇺🇸",
+"cont": "NA",
+"en": "United States",
+"zh": "美国",
+"hi": "संयुक्त राज्य",
+"es": "Estados Unidos",
+"ar": "الولايات المتحدة",
+"fr": "États-Unis"
+},
+"Uruguay": {
+"flag": "🇺🇾",
+"cont": "SA",
+"en": "Uruguay",
+"zh": "乌拉圭",
+"hi": "उरुग्वे",
+"es": "Uruguay",
+"ar": "الأوروغواي",
+"fr": "Uruguay"
+},
+"Uzbekistan": {
+"flag": "🇺🇿",
+"cont": "AS",
+"en": "Uzbekistan",
+"zh": "乌兹别克斯坦",
+"hi": "उज़्बेकिस्तान",
+"es": "Uzbekistán",
+"ar": "أوزبكستان",
+"fr": "Ouzbékistan"
+},
+"Venezuela": {
+"flag": "🇻🇪",
+"cont": "SA",
+"en": "Venezuela",
+"zh": "委内瑞拉",
+"hi": "वेनेज़ुएला",
+"es": "Venezuela",
+"ar": "فنزويلا",
+"fr": "Venezuela"
+},
+"Wales": {
+"flag": "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
+"cont": "EU",
+"en": "Wales",
+"zh": "威尔士",
+"hi": "वेल्स",
+"es": "Gales",
+"ar": "ويلز",
+"fr": "pays de Galles"
+}
+}

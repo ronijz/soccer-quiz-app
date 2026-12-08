@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""
+build_players.py - builds players.json and countries.json for the Mystery Player app.
+
+Data source: Wikidata (free, no API key) through its SPARQL endpoint.
+Re-run it any time to pick up transfers:   python3 build_players.py
+(Add --cache to keep raw Wikidata answers on disk while you tweak the cleaning rules.)
+
+Output
+  players.json    [["Player Name", "Country", "POS", 1987, "Club 1|Club 2"], ...]
+                  sorted from most to least famous (by number of Wikipedia
+                  language editions), so the app can pick daily players from
+                  the best-known ones.
+  countries.json  {"Argentina": {"flag": "🇦🇷", "cont": "SA", "en": "Argentina", "zh": "阿根廷", ...}}
+
+How players are chosen
+  1. Candidates: male association football players with at least MIN_SITELINKS
+     Wikipedia language pages (a solid, free measure of fame).
+  2. "Active" = alive, born 1982 or later, and has an open-ended club spell
+     that started in 2005 or later.  Everyone else counts as a legend.
+  3. Legends: the TARGET_LEGENDS most famous.
+  4. Active: first a minimum quota from each league in LEAGUE_QUOTAS
+     (so MLS, Saudi, Brazil, Argentina... are represented), then the rest by fame.
+
+Requires: Python 3.8+ and `requests` (pip install requests).
+"""
+import json
+import re
+import sys
+import time
+import unicodedata
+from collections import Counter, defaultdict
+
+import requests
+
+ENDPOINT = "https://query.wikidata.org/sparql"
+HEADERS = {
+    "User-Agent": "soccer-quiz-app-builder/1.0 (open-source educational script)",
+    "Accept": "application/sparql-results+json",
+}
+LANGS = ["en", "zh", "hi", "es", "ar", "fr"]
+
+MIN_SITELINKS = 25        # lower it to get a bigger candidate pool
+TARGET_ACTIVE = 750
+TARGET_LEGENDS = 250
+MAX_CLUBS = 12            # keep the file small
+INCLUDE_WOMEN = False     # set True to include women players
+BATCH = 150
+
+# League label regex -> minimum number of active players from that league
+LEAGUE_QUOTAS = {
+    r"^Premier League$": 60,
+    r"^La Liga$|^LaLiga$": 60,
+    r"^Serie A$": 60,
+    r"^Bundesliga$": 50,
+    r"^Ligue 1$": 45,
+    r"Major League Soccer": 30,
+    r"Saudi Pro(fessional)? League": 30,
+    r"Campeonato Brasileiro Série A|Brasileir": 30,
+    r"Argentine Primera División|Liga Profesional de Fútbol": 25,
+    r"Liga MX": 15,
+    r"Eredivisie": 15,
+    r"Primeira Liga": 15,
+    r"Süper Lig": 15,
+}
+
+MUST_HAVE = ["Pelé", "Diego Maradona", "Zinedine Zidane", "Ronaldinho", "Ronaldo",
+             "Johan Cruyff", "Paolo Maldini", "Thierry Henry", "David Beckham",
+             "Gianluigi Buffon", "Andrés Iniesta", "Xavi Hernández", "Lionel Messi", "Cristiano Ronaldo"]
+
+# Teams whose label matches this are not senior clubs
+NOT_SENIOR = re.compile(
+    r"national|under-?\s?\d\d|\bU-?\d\d\b|olympic|youth|juvenil|primavera|academy|reserves?\b|"
+    r"\b[BC]\b$| II$| III$| 2$|Castilla|Fútbol Base|Under|Atlètic|Atlético Madrid B|Jong |Sub-?\d\d|amateur",
+    re.I)
+NATIONAL_TEAM_TYPES = {"Q6979593", "Q1194951", "Q23759293", "Q23905105", "Q23901123", "Q23904673"}
+
+# Shorter, friendlier club names: "Manchester United F.C." -> "Manchester United"
+CLUB_STRIP = re.compile(
+    r"(,? (F\.?C\.?|A\.?F\.?C\.?|C\.?F\.?|S\.?C\.?|S\.?p\.?A\.?|S\.?S\.?D\.?|A\.?C\.?|SAD|S\.?A\.?D\.?|e\.\s?V\.|"
+    r"Football Club|Fútbol Club|Club de Fútbol|Futebol Clube|FK|SK|JK|CF|FC|AFC|SC)$)|"
+    r"(,? ([A-Z]\.){2,4}$)|(^([A-Z]\.){2,4} )|"
+    r"(^(Club Atlético|Club Deportivo|Clube de Regatas do|Clube Atlético|Sport Club|Esporte Clube|Club|US|AC|ACF) )|"
+    r"(^(F\.?C\.?|A\.?C\.?|A\.?S\.?|S\.?S\.?|R\.?C\.?|CF|FC|AFC|SC|SV|VfB|VfL|TSG|AS|SS|SSC|RC|RCD|CA|CR|SE|SL|FK) )")
+
+COUNTRY_NAME_FIX = {"People's Republic of China": "China", "Kingdom of the Netherlands": "Netherlands",
+                    "United States of America": "United States", "Republic of Ireland": "Ireland",
+                    "Kingdom of Denmark": "Denmark"}
+# Merge old or duplicate country items into today's country (West Germany -> Germany ...)
+COUNTRY_MERGE = {"Q713750": "Q183", "Q756617": "Q35", "Q29999": "Q55", "Q174193": "Q145"}
+# Regions sometimes stored as "country for sport": fall back to citizenship instead
+NOT_A_TEAM_COUNTRY = {"Q12257449", "Q47588", "Q3995", "Q5705", "Q1187811", "Q191", "Q12634"}
+CONTINENTS = {"Q46": "EU", "Q48": "AS", "Q15": "AF", "Q49": "NA", "Q18": "SA",
+              "Q538": "OC", "Q55643": "OC", "Q3960": "OC"}
+CONT_PRIORITY = ["AF", "EU", "SA", "NA", "OC", "AS"]
+ISO_FIX = {"Q55": "NL"}  # Netherlands (the country item) has its ISO code on the kingdom item
+SUBDIVISION_FLAGS = {  # home nations have no ISO country code
+    "Q21": "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F",
+    "Q22": "\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F",
+    "Q25": "\U0001F3F4\U000E0067\U000E0062\U000E0077\U000E006C\U000E0073\U000E007F",
+    "Q26": "\U0001F1EC\U0001F1E7",
+}
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+CACHE = "--cache" in sys.argv   # keep raw answers in .wikidata_cache/ to re-run cleaning instantly
+
+
+def sparql(query, tries=6):
+    if CACHE:
+        import hashlib, os
+        os.makedirs(".wikidata_cache", exist_ok=True)
+        path = os.path.join(".wikidata_cache", hashlib.sha1(query.encode()).hexdigest() + ".json")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        rows = _sparql(query, tries)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(rows, f)
+        return rows
+    return _sparql(query, tries)
+
+
+def _sparql(query, tries):
+    for n in range(tries):
+        try:
+            r = requests.post(ENDPOINT, data={"query": query}, headers=HEADERS, timeout=180)
+            if r.status_code == 200:
+                return r.json()["results"]["bindings"]
+            log(f"  HTTP {r.status_code}, retrying...")
+            wait = int(r.headers.get("Retry-After", 0) or 0)
+        except requests.RequestException as e:
+            log(f"  {type(e).__name__}, retrying...")
+            wait = 0
+        time.sleep(max(wait, 3 * 2 ** n))
+    raise SystemExit("Wikidata query kept failing; try again later.")
+
+
+def qid(b, k):
+    return b[k]["value"].rsplit("/", 1)[-1] if k in b else None
+
+
+def val(b, k):
+    return b[k]["value"] if k in b else None
+
+
+def year(b, k):
+    v = val(b, k)
+    m = re.match(r"^-?(\d{4})", v or "")
+    return int(m.group(1)) if m else None
+
+
+def chunks(xs, n):
+    for i in range(0, len(xs), n):
+        yield xs[i:i + n]
+
+
+def values(ids):
+    return " ".join("wd:" + i for i in ids)
+
+
+def label_clause(var, out):
+    # English label, falling back to the language-neutral "mul" label
+    return (f'OPTIONAL {{ {var} rdfs:label {out}_en FILTER(LANG({out}_en)="en") }} '
+            f'OPTIONAL {{ {var} rdfs:label {out}_mul FILTER(LANG({out}_mul)="mul") }} '
+            f'BIND(COALESCE({out}_en, {out}_mul) AS {out})')
+
+
+def short_club(name):
+    prev = None
+    while prev != name:
+        prev = name
+        name = CLUB_STRIP.sub("", name).strip(" ,")
+    return name or prev
+
+
+def ascii_key(s):
+    return unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode().lower()
+
+
+# ---------------------------------------------------------------- 1. candidates
+def get_candidates():
+    log(f"1/5 Finding footballers with >= {MIN_SITELINKS} Wikipedia editions...")
+    sex = "" if INCLUDE_WOMEN else "?p wdt:P21 wd:Q6581097 ."
+    rows = sparql(f"""SELECT ?p ?sl WHERE {{
+        ?p wdt:P106 wd:Q937857 ; wikibase:sitelinks ?sl . {sex}
+        FILTER(?sl >= {MIN_SITELINKS}) }}""")
+    c = {qid(r, "p"): int(val(r, "sl")) for r in rows}
+    log(f"    {len(c)} candidates")
+    return c
+
+
+# ---------------------------------------------------------------- 2. details
+def get_details(ids):
+    log("2/5 Downloading names, birth dates, positions and countries...")
+    P = {i: {"pos": [], "ctry_sport": [], "ctry_cit": [], "clubs": []} for i in ids}
+    for k, part in enumerate(chunks(ids, BATCH), 1):
+        log(f"    batch {k}/{-(-len(ids) // BATCH)}")
+        for r in sparql(f"""SELECT ?p ?name ?born ?died WHERE {{ VALUES ?p {{ {values(part)} }}
+              {label_clause('?p', '?name')}
+              OPTIONAL {{ ?p wdt:P569 ?born }} OPTIONAL {{ ?p wdt:P570 ?died }} }}"""):
+            d = P[qid(r, "p")]
+            d["name"] = d.get("name") or val(r, "name")
+            d["born"] = d.get("born") or year(r, "born")
+            d["died"] = d.get("died") or year(r, "died")
+        for r in sparql(f"""SELECT ?p ?posLabel WHERE {{ VALUES ?p {{ {values(part)} }}
+              ?p wdt:P413 ?pos . ?pos rdfs:label ?posLabel FILTER(LANG(?posLabel)="en") }}"""):
+            P[qid(r, "p")]["pos"].append(val(r, "posLabel"))
+        for r in sparql(f"""SELECT ?p ?s ?c WHERE {{ VALUES ?p {{ {values(part)} }}
+              {{ ?p wdt:P1532 ?s }} UNION {{ ?p wdt:P27 ?c }} }}"""):
+            d = P[qid(r, "p")]
+            if "s" in r: d["ctry_sport"].append(qid(r, "s"))
+            if "c" in r: d["ctry_cit"].append(qid(r, "c"))
+    return P
+
+
+# ---------------------------------------------------------------- 3. club careers
+def get_clubs(P, ids):
+    log("3/5 Downloading club careers...")
+    teams = set()
+    for k, part in enumerate(chunks(ids, BATCH), 1):
+        log(f"    batch {k}/{-(-len(ids) // BATCH)}")
+        for r in sparql(f"""SELECT ?p ?t ?s ?e WHERE {{ VALUES ?p {{ {values(part)} }}
+              ?p p:P54 ?st . ?st ps:P54 ?t . FILTER NOT EXISTS {{ ?st wikibase:rank wikibase:DeprecatedRank }}
+              OPTIONAL {{ ?st pq:P580 ?s }} OPTIONAL {{ ?st pq:P582 ?e }} }}"""):
+            t = qid(r, "t")
+            teams.add(t)
+            P[qid(r, "p")]["clubs"].append((t, year(r, "s"), year(r, "e")))
+    log(f"    {len(teams)} teams; reading team names, types and leagues...")
+    T = {t: {"label": None, "types": set(), "leagues": set()} for t in teams}
+    for part in chunks(sorted(teams), 300):
+        for r in sparql(f"""SELECT ?t ?lab ?type WHERE {{ VALUES ?t {{ {values(part)} }}
+              {label_clause('?t', '?lab')} OPTIONAL {{ ?t wdt:P31 ?type }} }}"""):
+            d = T[qid(r, "t")]
+            d["label"] = d["label"] or val(r, "lab")
+            if "type" in r: d["types"].add(qid(r, "type"))
+        for r in sparql(f"""SELECT ?t ?lgLabel WHERE {{ VALUES ?t {{ {values(part)} }}
+              ?t wdt:P118 ?lg . {label_clause('?lg', '?lgLabel')} FILTER(BOUND(?lgLabel)) }}"""):
+            T[qid(r, "t")]["leagues"].add(val(r, "lgLabel"))
+    return T
+
+
+# ---------------------------------------------------------------- 4. countries
+def get_countries(cids):
+    log("4/5 Translating country names into 6 languages...")
+    C = {c: {} for c in cids}
+    langs = ",".join(f'"{l}"' for l in LANGS + ["zh-hans", "zh-cn", "mul"])
+    for part in chunks(sorted(cids), 200):
+        for r in sparql(f"""SELECT ?c ?lab ?iso WHERE {{ VALUES ?c {{ {values(part)} }}
+              OPTIONAL {{ ?c rdfs:label ?lab FILTER(LANG(?lab) IN ({langs})) }}
+              OPTIONAL {{ ?c wdt:P297 ?iso }} }}"""):
+            d = C[qid(r, "c")]
+            if "lab" in r: d[r["lab"]["xml:lang"]] = r["lab"]["value"]
+            if "iso" in r: d["iso"] = val(r, "iso")
+        for r in sparql(f"""SELECT ?c ?k WHERE {{ VALUES ?c {{ {values(part)} }}
+              {{ ?c wdt:P30 ?k }} UNION {{ ?c wdt:P17/wdt:P30 ?k }} }}"""):
+            code = CONTINENTS.get(qid(r, "k"))
+            if code: C[qid(r, "c")].setdefault("conts", set()).add(code)
+    for d in C.values():  # countries on two continents: Egypt -> Africa, Turkey/Russia -> Europe
+        d["cont"] = next((k for k in CONT_PRIORITY if k in d.get("conts", ())), "")
+    return C
+
+
+# ---------------------------------------------------------------- helpers
+def position(labels):
+    cats = Counter()
+    for l in labels:
+        l = l.lower()
+        if "goalkeeper" in l: cats["GK"] += 1
+        elif any(w in l for w in ("back", "defender", "sweeper", "libero", "stopper")): cats["DF"] += 1
+        elif "midfield" in l or "playmaker" in l: cats["MF"] += 1
+        elif any(w in l for w in ("forward", "striker", "winger", "attacker", "inside", "centre-forward")): cats["FW"] += 1
+    if not cats:
+        return None
+    order = {"GK": 0, "FW": 1, "MF": 2, "DF": 3}  # tie-break
+    return sorted(cats.items(), key=lambda kv: (-kv[1], order[kv[0]]))[0][0]
+
+
+def is_senior_club(t, T):
+    d = T.get(t)
+    if not d or not d["label"] or re.fullmatch(r"Q\d+", d["label"]):
+        return False
+    if d["types"] & NATIONAL_TEAM_TYPES:
+        return False
+    return not NOT_SENIOR.search(d["label"])
+
+
+def career(d, T):
+    spells = [(s, e, t) for t, s, e in d["clubs"] if is_senior_club(t, T)]
+    spells.sort(key=lambda x: (x[0] or x[1] or 9999, x[1] or 9999))
+    out, seen = [], set()
+    for s, e, t in spells:
+        name = short_club(T[t]["label"])
+        if name not in seen:
+            seen.add(name)
+            out.append(name)
+    return out[:MAX_CLUBS], spells
+
+
+def flag(c):
+    if c["qid"] in SUBDIVISION_FLAGS:
+        return SUBDIVISION_FLAGS[c["qid"]]
+    iso = c.get("iso") or ISO_FIX.get(c["qid"])
+    if iso and len(iso) == 2:
+        return "".join(chr(0x1F1E6 + ord(ch) - 65) for ch in iso.upper())
+    return "\U0001F3F3"
+
+
+# ---------------------------------------------------------------- 5. select & save
+def main():
+    cand = get_candidates()
+    ids = sorted(cand, key=lambda i: -cand[i])
+    P = get_details(ids)
+    T = get_clubs(P, ids)
+
+    cids = set()
+    for d in P.values():
+        options = [COUNTRY_MERGE.get(c, c) for c in d["ctry_sport"] + d["ctry_cit"] if c not in NOT_A_TEAM_COUNTRY]
+        d["country"] = options[0] if options else None
+        if d["country"]: cids.add(d["country"])
+    C = get_countries(cids)
+
+    log("5/5 Cleaning, choosing 1,000 players and saving...")
+    rows = []
+    for i in ids:
+        d = P[i]
+        pos = position(d["pos"])
+        if not (d.get("name") and d.get("born") and d["country"] and pos) or re.fullmatch(r"Q\d+", d["name"]):
+            continue
+        clubs, spells = career(d, T)
+        if not clubs:
+            continue
+        national = any(T.get(t) and (T[t]["types"] & NATIONAL_TEAM_TYPES or "national" in (T[t]["label"] or "").lower())
+                       for t, _, _ in d["clubs"])
+        open_spells = [(s, t) for s, e, t in spells if e is None and (s or 0) >= 2005]
+        active = not d["died"] and d["born"] >= 1982 and bool(open_spells)
+        # Skip people famous for something else who once played as amateurs
+        # (scientists, politicians...): a real footballer here is active,
+        # played for a national team, or had at least two senior clubs.
+        if not (active or national or len(clubs) >= 2):
+            continue
+        current = max(open_spells, key=lambda x: x[0] or 0)[1] if open_spells else None
+        rows.append({"qid": i, "sl": cand[i], "name": d["name"].strip(), "country": d["country"],
+                     "pos": pos, "born": d["born"], "clubs": clubs, "active": active,
+                     "leagues": T[current]["leagues"] if current else set()})
+
+    # Deduplicate by name (keep the more famous one)
+    seen, uniq = set(), []
+    for r in rows:
+        k = ascii_key(r["name"])
+        if k not in seen:
+            seen.add(k)
+            uniq.append(r)
+
+    legends = [r for r in uniq if not r["active"]][:TARGET_LEGENDS]
+    active_all = [r for r in uniq if r["active"]]
+    picked, chosen = [], set()
+    for pat, n in LEAGUE_QUOTAS.items():
+        rx = re.compile(pat, re.I)
+        got = [r for r in active_all if r["qid"] not in chosen and any(rx.search(l) for l in r["leagues"])][:n]
+        for r in got:
+            chosen.add(r["qid"]); picked.append(r)
+        log(f"    {pat[:40]:<40} {len(got)}/{n}")
+    for r in active_all:
+        if len(picked) >= TARGET_ACTIVE: break
+        if r["qid"] not in chosen:
+            chosen.add(r["qid"]); picked.append(r)
+
+    final = sorted(legends + picked[:TARGET_ACTIVE], key=lambda r: -r["sl"])
+
+    countries = {}
+    out = []
+    for r in final:
+        c = C.get(r["country"], {})
+        c["qid"] = r["country"]
+        en = COUNTRY_NAME_FIX.get(c.get("en") or c.get("mul"), c.get("en") or c.get("mul"))
+        if not en:
+            continue
+        if en not in countries:
+            entry = {"flag": flag(c), "cont": c.get("cont", ""), "en": en}
+            for l in LANGS[1:]:
+                # Chinese: prefer Simplified (zh-hans / zh-cn) over the generic "zh" label
+                entry[l] = (c.get("zh-hans") or c.get("zh-cn") or c.get("zh") if l == "zh" else c.get(l)) or en
+            countries[en] = entry
+        out.append([r["name"], en, r["pos"], r["born"], "|".join(r["clubs"])])
+
+    with open("players.json", "w", encoding="utf-8") as f:
+        f.write("[\n" + ",\n".join(json.dumps(p, ensure_ascii=False) for p in out) + "\n]\n")
+    with open("countries.json", "w", encoding="utf-8") as f:
+        json.dump(dict(sorted(countries.items())), f, ensure_ascii=False, indent=0)
+
+    names = {p[0] for p in out}
+    missing = [m for m in MUST_HAVE if m not in names]
+    log(f"\nSaved {len(out)} players ({len(legends)} legends, {len(out) - len(legends)} active) "
+        f"from {len(countries)} countries.")
+    log("Positions:", dict(Counter(p[2] for p in out)))
+    log("Most famous legends:", ", ".join(r["name"] for r in legends[:40]))
+    if missing:
+        log("Note - not found under these exact names:", ", ".join(missing))
+
+
+if __name__ == "__main__":
+    main()
