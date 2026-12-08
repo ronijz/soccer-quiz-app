@@ -1,10 +1,13 @@
 // Service worker: lets Mystery Player work offline.
 // Bump VERSION whenever you change the app files so installed phones pick up the new version.
-const VERSION = "mp-v2";
+const VERSION = "mp-v3";
 const FILES = ["./", "index.html", "app.js", "i18n.js", "players.json", "countries.json", "manifest.json"];
+const EXTRAS = ["kits.json", "kit_overrides.json"];  // nice to have: a missing one must not break offline mode
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION)
+    .then(c => c.addAll(FILES).then(() => Promise.all(EXTRAS.map(f => c.add(f).catch(() => null)))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {

@@ -1,7 +1,7 @@
 # Mystery Player – soccer quiz app
 
 A free, installable web game (PWA): guess the mystery footballer in 8 tries.
-1,000 players from Wikidata, 6 languages (English, 中文, हिन्दी, Español, العربية, Français),
+About 5,000 players from Wikidata (about two-thirds still playing), 5 languages (English, 中文, हिन्दी, Español, Français),
 a **ranked Daily** checked by the server, **runs with lives**, and **weekly / all-time / nations leaderboards**.
 
 Live: https://soccerquiz-ron.netlify.app
@@ -12,9 +12,11 @@ Live: https://soccerquiz-ron.netlify.app
 |---|---|
 | `index.html` | Page layout and styles |
 | `app.js` | Game logic in the browser (practice mode, search, screens, PWA) |
-| `i18n.js` | All interface text in 6 languages |
-| `players.json` | 1,000 players: `["Name", "Country", "POS", 1987, "Club 1\|Club 2"]`, most famous first |
-| `countries.json` | Flag, continent and country name in 6 languages (for player nationalities) |
+| `i18n.js` | All interface text in 5 languages |
+| `players.json` | ~5,000 players: `["Name", "Country", "POS", 1987, "Club 1\|Club 2", 1]`, most famous first. The 6th field (current players only) is the position of their current club in the club list |
+| `kits.json` | Kit colours from Wikidata: `{"clubs": {"Club": ["#main", "#accent"]}, "nations": {...}}` (made by `build_players.py`) |
+| `kit_overrides.json` | Hand-picked kit colours and patterns; these win over `kits.json` |
+| `countries.json` | Flag, continent and country name in 5 languages (for player nationalities) |
 | `manifest.json`, `sw.js` | Installable app + offline play |
 | `netlify/functions/` | Server: `daily.mjs`, `profile.mjs`, `leaderboard.mjs` (Netlify Functions) |
 | `netlify/lib/` | Shared server code: Redis client, game rules, name checks, boards |
@@ -117,15 +119,34 @@ To try everything locally with the real database: install the Netlify CLI
 (`npm install -g netlify-cli`), copy `.env.example` to `.env`, fill it in, then run `netlify dev`.
 `.env` is in `.gitignore`, so it is never committed.
 
-## Refresh the players (transfers, new stars)
+## Refresh or grow the roster (transfers, new stars, more players)
 
 ```bash
 pip install requests
-python3 build_players.py
+python3 build_players.py --cache             # ~5,000 players, about two-thirds current
+npm test                                     # checks the data too (count, duplicates, fields, colours)
 ```
 
-Takes 20–40 minutes (Wikidata is free but busy). Then change `VERSION` in `sw.js`
-(e.g. `"mp-v2"` → `"mp-v3"`) so installed phones download the new data, and push.
+Options (all optional):
+
+| Option | Default | What it does |
+|---|---|---|
+| `--total 6000` | 5000 | How many players to keep |
+| `--current-share 0.6` | 0.66 | Share of players still playing (the rest are past players/legends) |
+| `--min-sitelinks 15` | 20 | Fame threshold (Wikipedia editions). Lower it if the log says there weren't enough candidates |
+| `--cache` | off | Saves Wikidata answers in `.wikidata_cache/` so a re-run is fast. Delete that folder to get fresh data (e.g. after transfer windows) |
+
+The script prints its own checks at the end (count, duplicate names, required fields)
+and stops with an error if one fails. A full run takes 30–60 minutes (Wikidata is free but busy).
+
+- **Must-have players:** add exact names to `MUST_HAVE` in `build_players.py`.
+- **Which leagues the current players come from:** edit `LEAGUE_QUOTAS` (numbers are per 750 current players and scale up automatically).
+- **Kit colours:** clubs and national teams get colours from Wikidata (`kits.json`). To fix or style one, add it to
+  `kit_overrides.json`: `"Club name": ["#body", "#accent", "stripes", "#sleeves"]` (patterns: solid, stripes, hoops,
+  sash, halves, band, checks). Teams with no colours anywhere get a fixed palette picked from their name.
+- The Daily stores guesses by player **name**, so rebuilding the roster never breaks a game in progress.
+
+Then change `VERSION` in `sw.js` (e.g. `"mp-v3"` → `"mp-v4"`) so installed phones download the new data, and push.
 
 ## Install on a phone
 

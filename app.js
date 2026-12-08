@@ -23,10 +23,10 @@ const REGIONS = ("AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG
   "PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL " +
   "TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW GB-ENG GB-SCT GB-WLS GB-NIR").split(" ");
 const UKN = {
-  "GB-ENG": { en: "England", zh: "英格兰", hi: "इंग्लैंड", es: "Inglaterra", ar: "إنجلترا", fr: "Angleterre", tag: "eng" },
-  "GB-SCT": { en: "Scotland", zh: "苏格兰", hi: "स्कॉटलैंड", es: "Escocia", ar: "اسكتلندا", fr: "Écosse", tag: "sct" },
-  "GB-WLS": { en: "Wales", zh: "威尔士", hi: "वेल्स", es: "Gales", ar: "ويلز", fr: "pays de Galles", tag: "wls" },
-  "GB-NIR": { en: "Northern Ireland", zh: "北爱尔兰", hi: "उत्तरी आयरलैंड", es: "Irlanda del Norte", ar: "أيرلندا الشمالية", fr: "Irlande du Nord" },
+  "GB-ENG": { en: "England", zh: "英格兰", hi: "इंग्लैंड", es: "Inglaterra", fr: "Angleterre", tag: "eng" },
+  "GB-SCT": { en: "Scotland", zh: "苏格兰", hi: "स्कॉटलैंड", es: "Escocia", fr: "Écosse", tag: "sct" },
+  "GB-WLS": { en: "Wales", zh: "威尔士", hi: "वेल्स", es: "Gales", fr: "pays de Galles", tag: "wls" },
+  "GB-NIR": { en: "Northern Ireland", zh: "北爱尔兰", hi: "उत्तरी आयरलैंड", es: "Irlanda del Norte", fr: "Irlande du Nord" },
 };
 function regionFlag(cc) {
   if (!cc) return "🏳";
@@ -95,14 +95,14 @@ function compare(g, x) {
 }
 const hintRaw = (k, x) => [cont(x.country), x.clubs[0] || "", x.name[0]][k];
 function newPractice() {
-  const n = $("pool").value === "all" ? P.length : Math.min(POOL, P.length);
+  const n = $("pool").value === "all" ? P.length : Math.min(+$("pool").value || POOL, P.length);
   return { target: Math.floor(Math.random() * n), guesses: [], hints: [], done: false, won: false };
 }
 function practiceVM() {
   const x = P[S.target];
   return {
-    guesses: S.guesses.map(i => ({ i, c: compare(P[i], x) })), done: S.done, won: S.won,
-    target: S.done ? S.target : null, result: null,
+    guesses: S.guesses.map(i => ({ p: P[i], c: compare(P[i], x) })), tries: S.guesses.length, done: S.done, won: S.won,
+    target: S.done ? x : null, result: null,
     hints: HINT_AT.map((at, k) => ({ at, used: S.hints.includes(k), value: S.hints.includes(k) || S.done ? hintRaw(k, x) : null })),
   };
 }
@@ -114,7 +114,8 @@ function practiceFinish(won) {
 }
 
 // ===================================================================== actions
-const vm = () => mode === "daily" ? D : practiceVM();
+// Both modes give the same shape: guesses [{p: player, c: clues}], tries, target (player once done)
+const vm = () => mode === "daily" ? (D && { ...D, tries: D.tries ?? D.guesses.length }) : practiceVM();
 
 async function dailyCall(body) {
   busy = true; flash = ""; render();
@@ -143,7 +144,7 @@ async function loadBoard() {
 
 function guess(i) {
   $("q").value = ""; $("sug").innerHTML = "";
-  if (mode === "daily") { if (D && !D.done && !busy) dailyCall({ action: "guess", i }); return; }
+  if (mode === "daily") { if (D && !D.done && !busy) dailyCall({ action: "guess", name: P[i].name }); return; }
   if (S.done || S.guesses.includes(i)) return;
   S.guesses.push(i);
   if (i === S.target) practiceFinish(true); else if (S.guesses.length >= MAX) practiceFinish(false);
@@ -162,7 +163,7 @@ function giveUp() {
 function shareText() {
   const v = vm(), sq = c => c === "hit" ? "🟩" : c === "near" ? "🟨" : "⬛";
   const lines = v.guesses.map(g => [g.c.country, g.c.pos, g.c.born, g.c.clubs].map(sq).join(""));
-  const head = `${t().title} ${mode === "daily" ? D.day : "(" + t().free + ")"} ${v.won ? v.guesses.length : "X"}/${MAX}`;
+  const head = `${t().title} ${mode === "daily" ? D.day : "(" + t().free + ")"} ${v.won ? v.tries : "X"}/${MAX}`;
   const pts = mode === "daily" && v.result && v.result.points ? ` · ${v.result.points} ${t().pts}` : "";
   return `${head}${pts}\n${lines.join("\n")}\n${location.origin}`;
 }
@@ -173,7 +174,7 @@ function search(qs, exclude) {
   if (!qc) return [];
   const out = [];
   for (const p of P) {
-    if (exclude.has(p.i)) continue;
+    if (exclude.has(p.name)) continue;
     const r = p.k.startsWith(q) ? 0 : p.w.some(w => w.startsWith(q)) ? 1 : p.k.includes(q) || p.kc.includes(qc) ? 2 : -1;
     if (r >= 0) out.push([r, p.i]);
   }
@@ -183,7 +184,7 @@ function search(qs, exclude) {
 function suggest() {
   const v = $("q").value, cur = vm();
   if (!v.trim() || !cur) { $("sug").innerHTML = ""; return; }
-  const list = search(v, new Set(cur.guesses.map(g => g.i))); pick = 0;
+  const list = search(v, new Set(cur.guesses.map(g => g.p.name))); pick = 0;
   $("sug").innerHTML = list.length ? list.map((p, k) => `<li><button data-i="${p.i}" class="${k ? "" : "on"}" role="option">
       <span class="fl">${flag(p.country)}</span><span class="nm">${esc(p.name)}<br><span class="ct">${esc(ctry(p.country))}</span></span>
       <span class="badge ${p.pos}">${esc(t().pos[p.pos])}</span></button></li>`).join("")
@@ -193,20 +194,76 @@ function suggest() {
 // ===================================================================== drawing: play
 const HEART = on => `<svg class="heart ${on ? "on" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-10-9.1C.3 8.6 2.1 4.5 6.2 4.5c2.3 0 3.8 1.3 4.6 2.6.4.7 2 .7 2.4 0 .8-1.3 2.3-2.6 4.6-2.6 4.1 0 5.9 4.1 4.2 7.4C19.5 16.4 12 21 12 21z"/></svg>`;
 
-function shirtSVG(v) {
-  const x = v && v.target !== null && v.target !== undefined ? P[v.target] : null;
-  const done = v && v.done;
-  const label = done && x ? x.name.split(" ").slice(-1)[0].toUpperCase() : "?";
-  const fs = label.length > 10 ? 20 : label.length > 7 ? 26 : label.length > 1 ? 34 : 120;
-  const col = done ? (v.won ? "#f2c300" : "#d6332b") : "#ffffff", ink = done && !v.won ? "#fff" : "#0f6c36";
-  const F = 'font-family="Saira Condensed,Arial Narrow,sans-serif" font-weight="800" text-anchor="middle"';
-  return `<svg viewBox="0 0 240 230" role="img" aria-label="${done && x ? esc(x.name) : "?"}">
-    <path d="M78 12 L40 26 L4 70 L36 100 L54 84 L54 222 L186 222 L186 84 L204 100 L236 70 L200 26 L162 12 Q120 40 78 12Z" fill="${col}" stroke="rgba(0,0,0,.25)" stroke-width="3"/>
-    <path d="M186 84 L186 222 L160 222 L160 70Z" fill="rgba(0,0,0,.08)"/>
-    <path d="M78 12 Q120 40 162 12" fill="none" stroke="${ink}" stroke-width="8"/>
-    ${done && x ? `<text x="120" y="88" ${F} font-size="${fs}" fill="${ink}">${esc(label)}</text><text x="120" y="190" ${F} font-size="80" fill="${ink}">${v.guesses.length}</text>`
-      : `<text x="120" y="180" ${F} font-size="120" fill="${ink}">?</text>`}
+// ===================================================================== kits (shirts)
+// Colours: kit_overrides.json (hand-picked) > kits.json (Wikidata, made by build_players.py)
+// > a fallback palette picked from the team name. Current players wear their current club's
+// kit, past players their national team's.
+let KITS = { clubs: {}, nations: {} }, KO = { clubs: {}, nations: {} };
+async function loadKits() {
+  const get = f => fetch(f).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  const [k, o] = await Promise.all([get("kits.json"), get("kit_overrides.json")]);
+  KITS = { clubs: k.clubs || {}, nations: k.nations || {} };
+  KO = { clubs: o.clubs || {}, nations: o.nations || {} };
+  if (P.length) render();
+}
+const FALLBACK = [["#1D4E89", "#F2C94C"], ["#B3202A", "#FFFFFF"], ["#0E7C47", "#FFFFFF"], ["#202A44", "#E94F37"],
+  ["#F4F1EA", "#1F3A93"], ["#5B2A86", "#F7C548"], ["#F28C28", "#1B1B1B"], ["#0F8B8D", "#F4F1EA"],
+  ["#111111", "#E9C46A"], ["#8C1C13", "#F2E8CF"], ["#2E86DE", "#FFFFFF"], ["#FFD23F", "#0B3954"]];
+const hashStr = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; };
+function kitFor(p) {
+  const club = p.cur !== null && p.cur !== undefined ? p.clubs[p.cur] : null;
+  const k = (club && (KO.clubs[club] || KITS.clubs[club])) || KO.nations[p.country] || KITS.nations[p.country]
+    || FALLBACK[hashStr(club || p.country || p.name) % FALLBACK.length];
+  const [body, accent, pat = "solid", sleeves] = k;
+  return { body, accent, pat, sleeves: sleeves || body };
+}
+const NEUTRAL = { body: "#F3F5F7", accent: "#9AA6B2", pat: "solid", sleeves: "#E1E6EB", neutral: true };
+const lum = hex => {
+  const n = parseInt(hex.slice(1), 16), f = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
+  return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255);
+};
+let kitN = 0;
+const SHIRT = "M78 12 L40 26 L4 70 L36 100 L54 84 L54 222 L186 222 L186 84 L204 100 L236 70 L200 26 L162 12 Q120 40 78 12Z";
+const TORSO = "M78 12 Q120 40 162 12 L188 22 L186 84 L186 222 L54 222 L54 84 L52 22Z";
+/** Layered SVG shirt: sleeves, body, pattern (clipped to the body), collar, cuffs, shading, text. */
+function kitSVG(k, { mini = false, label = "", num = "", mark = "", title = "" } = {}) {
+  const id = "k" + (++kitN), { body, accent, sleeves, pat } = k;
+  const pattern = {
+    stripes: [70, 102, 134, 166].map(x => `<rect x="${x - 8}" y="0" width="16" height="230" fill="${accent}"/>`).join(""),
+    hoops: [40, 84, 128, 172, 216].map(y => `<rect x="0" y="${y}" width="240" height="22" fill="${accent}"/>`).join(""),
+    sash: `<path d="M40 30 L80 10 L210 210 L170 230Z" fill="${accent}"/>`,
+    halves: `<rect x="120" y="0" width="120" height="230" fill="${accent}"/>`,
+    band: `<rect x="0" y="70" width="240" height="30" fill="${accent}"/>`,
+    checks: Array.from({ length: 48 }, (_, n) => (n % 2) ^ (Math.floor(n / 8) % 2) ? `<rect x="${(n % 8) * 30}" y="${Math.floor(n / 8) * 38 + 10}" width="30" height="38" fill="${accent}"/>` : "").join(""),
+  }[pat] || "";
+  const ink = lum(body) > .45 ? "#121417" : "#FFFFFF", halo = ink === "#FFFFFF" ? "rgba(0,0,0,.45)" : "rgba(255,255,255,.7)";
+  const F = `font-family="Saira Condensed,Arial Narrow,sans-serif" font-weight="800" text-anchor="middle" fill="${ink}" stroke="${halo}" stroke-width="${pattern ? 4 : 0}" paint-order="stroke"`;
+  const fs = label.length > 10 ? 20 : label.length > 7 ? 26 : 34;
+  return `<svg viewBox="0 0 240 230" ${mini ? 'aria-hidden="true"' : `role="img" aria-label="${esc(title || "?")}"`}>
+    <defs><clipPath id="${id}c"><path d="${TORSO}"/></clipPath>
+      <linearGradient id="${id}g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>
+    <path d="${SHIRT}" fill="${sleeves}"/>
+    <path d="${TORSO}" fill="${body}"/>
+    <g clip-path="url(#${id}c)">${pattern}</g>
+    <path d="M4 70 L36 100 L43 93 L12 62Z M236 70 L204 100 L197 93 L228 62Z" fill="${accent}"/>
+    ${mini ? "" : `<path d="M54 84 L54 222 M186 84 L186 222" stroke="${accent}" stroke-width="4" opacity=".55"/>`}
+    <path d="M78 12 Q120 40 162 12" fill="none" stroke="${accent}" stroke-width="${mini ? 14 : 10}" stroke-linecap="round"/>
+    ${mini ? "" : `<path d="M86 17 Q120 38 154 17" fill="none" stroke="${body}" stroke-width="2" opacity=".8"/>`}
+    <path d="${SHIRT}" fill="url(#${id}g)"/>
+    <path d="M186 84 L186 222 L166 222 L168 70Z" fill="rgba(0,0,0,.07)"/>
+    <path d="${SHIRT}" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="${mini ? 6 : 3}" stroke-linejoin="round"/>
+    ${label ? `<text x="120" y="88" ${F} font-size="${fs}">${esc(label)}</text>` : ""}
+    ${num !== "" ? `<text x="120" y="${label ? 190 : 180}" ${F} font-size="${label ? 80 : 120}">${esc(String(num))}</text>` : ""}
+    ${mark}
   </svg>`;
+}
+/** The mystery shirt stays neutral (no colours = no clue) until the game is over. */
+function shirtSVG(v) {
+  const x = v && v.done ? v.target : null;
+  if (!x) return kitSVG(NEUTRAL, { num: "?", title: "?" }).replace(/fill="#121417" stroke/g, 'fill="#0f6c36" stroke');
+  const mark = `<g transform="translate(212 24)"><circle r="20" fill="${v.won ? "#1f9d55" : "#d6332b"}" stroke="#fff" stroke-width="4"/>
+    <path d="${v.won ? "M-9 0 L-3 7 L10 -7" : "M-7 -7 L7 7 M7 -7 L-7 7"}" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></g>`;
+  return kitSVG(kitFor(x), { label: x.name.split(" ").slice(-1)[0].toUpperCase(), num: v.tries, mark, title: x.name });
 }
 
 function countdown(ms) {
@@ -233,10 +290,10 @@ function renderStatus() {
 }
 
 function renderHints(v) {
-  const d = t(), misses = v.guesses.length - (v.won ? 1 : 0);
+  const d = t(), misses = v.tries - (v.won ? 1 : 0);
   const name = [d.hCont, d.hClub, d.hInit];
   const val = (k, raw) => k === 0 ? (d.cont[raw] || "—") : raw;
-  return `<p>${esc(d.left(MAX - v.guesses.length))}</p>` + v.hints.map((h, k) => {
+  return `<p>${esc(d.left(MAX - v.tries))}</p>` + v.hints.map((h, k) => {
     let right;
     if (h.value !== null && h.value !== undefined) right = `<b>${esc(val(k, h.value))}</b>`;
     else if (misses >= h.at && !v.done) right = `<button class="hint" data-k="${k}" ${busy ? "disabled" : ""}>${esc(d.show)}</button>`;
@@ -247,11 +304,10 @@ function renderHints(v) {
 
 function rowsHTML(v) {
   const d = t();
-  const x = v.target !== null && v.target !== undefined ? P[v.target] : null;
-  return v.guesses.slice().reverse().map(({ i, c }) => {
-    const g = P[i], ar = c.arrow === "up" ? "↑" : c.arrow === "down" ? "↓" : "";
-    return `<div class="g">
-      <div class="pn">${esc(g.name)}</div>
+  return v.guesses.slice().reverse().map(({ p: g, c }, k) => {
+    const ar = c.arrow === "up" ? "↑" : c.arrow === "down" ? "↓" : "";
+    return `<div class="g${k ? "" : " new"}">
+      <div class="pn"><span class="mk">${kitSVG(kitFor(g), { mini: true })}</span><span>${esc(g.name)}</span></div>
       <div class="${c.country}" data-l="${esc(d.cCountry)}">${flag(g.country)} ${esc(ctry(g.country))}</div>
       <div class="${c.pos}" data-l="${esc(d.cPos)}">${esc(d.pos[g.pos])}</div>
       <div class="${c.born}" data-l="${esc(d.cBorn)}"><span dir="ltr">${g.born} ${ar}</span></div>
@@ -261,13 +317,13 @@ function rowsHTML(v) {
 }
 
 function endHTML(v) {
-  const d = t(), x = P[v.target];
+  const d = t(), x = v.target;
   if (!v.done || !x) return "";
   let extra = "";
   if (mode === "daily" && v.result) {
     const r = v.result;
     if (v.won) extra += `<table class="bd"><tbody>
-      <tr><td>${esc(d.bGuesses)} (${v.guesses.length})</td><td>${r.base}</td></tr>
+      <tr><td>${esc(d.bGuesses)} (${v.tries})</td><td>${r.base}</td></tr>
       <tr><td>${esc(d.bNoHint)}</td><td>+${r.bonus}</td></tr>
       <tr><td>${esc(d.bRun)}</td><td>×${Number(r.mult).toFixed(1)}</td></tr>
       <tr class="tot"><td>${esc(d.bTotal)}</td><td>${num(r.points)} ${esc(d.pts)}</td></tr></tbody></table>`;
@@ -309,7 +365,7 @@ function renderPlay() {
   renderStatus();
   const v = vm();
   $("shirt").innerHTML = shirtSVG(v);
-  const used = v ? v.guesses.length : 0;
+  const used = v ? v.tries : 0;
   $("tries").innerHTML = Array.from({ length: MAX }, (_, k) => `<i class="${k < used ? "used" : ""}"></i>`).join("");
   $("tries").setAttribute("aria-label", d.left(MAX - used));
   $("hints").hidden = !v;
@@ -389,7 +445,7 @@ function pickLang() {
 function applyLang() {
   const d = t();
   document.documentElement.lang = L;
-  document.documentElement.dir = L === "ar" ? "rtl" : "ltr";
+  document.documentElement.dir = "ltr";
   document.title = d.title;
   document.querySelectorAll("[data-t]").forEach(el => { const v = d[el.dataset.t]; if (typeof v === "string") el.textContent = v; });
   $("q").placeholder = d.ph; $("lang").value = L; $("iosTip").textContent = d.ios;
@@ -414,11 +470,12 @@ async function start(hot) {
   L = pickLang(); applyLang();
   render();
   try {
+    loadKits();
     const [pr, cr] = await Promise.all([fetch("players.json"), fetch("countries.json")]);
     if (!pr.ok || !cr.ok) throw new Error("HTTP");
     const [raw, cc] = await Promise.all([pr.json(), cr.json()]);
     C = cc;
-    P = raw.map(([name, country, pos, born, clubs], i) => { const k = fold(name); return { i, name, country, pos, born: +born, clubs: clubs ? clubs.split("|") : [], k, kc: compact(k), w: k.split(/[\s\-']+/) }; });
+    P = raw.map(([name, country, pos, born, clubs, cur], i) => { const k = fold(name); return { i, name, country, pos, born: +born, clubs: clubs ? clubs.split("|") : [], cur: Number.isInteger(cur) ? cur : null, k, kc: compact(k), w: k.split(/[\s\-']+/) }; });
   } catch (e) { $("rows").innerHTML = `<div class="empty">${esc(t().loadErr)}</div>`; return; }
   applyLang();
   S = hot && hot.S && hot.S.target < P.length ? hot.S : newPractice();

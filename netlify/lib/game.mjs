@@ -31,23 +31,29 @@ export async function loadData(origin) {
     return r.json();
   });
   const [raw, C] = await Promise.all([get("players.json"), get("countries.json")]);
-  const P = raw.map(([name, country, pos, born, clubs]) =>
-    ({ name, country, pos, born: +born, clubs: clubs ? clubs.split("|") : [] }));
-  cache = { at: Date.now(), P, C };
+  const P = raw.map(([name, country, pos, born, clubs, cur]) =>
+    ({ name, country, pos, born: +born, clubs: clubs ? clubs.split("|") : [], cur: Number.isInteger(cur) ? cur : null }));
+  const byName = new Map(P.map(p => [p.name, p]));
+  cache = { at: Date.now(), P, C, byName };
   return cache;
 }
 
 // ------------------------------------------------------------------ the secret daily player
-/** Chosen with a server-only secret, so nobody can work it out from the public files. */
-export async function dailyTarget(day, count) {
+/** Chosen with a server-only secret, so nobody can work it out from the public files.
+ *  Pinned for the day by NAME, so a players.json update (new order, more players) mid-day
+ *  can't change the answer. Returns the player object. */
+export async function dailyTarget(day, data) {
+  const { P, byName } = data;
   const secret = process.env.DAILY_SECRET;
   if (!secret || secret.length < 16) throw new ConfigError("DAILY_SECRET missing or shorter than 16 characters");
-  const idx = createHmac("sha256", secret).update("mp-daily:" + day).digest().readUInt32BE(0) % Math.min(DAILY_POOL, count);
-  // Pin it for the day so a players.json update mid-day can't change the answer
-  const key = "dt:" + day;
-  const [, pinned] = await pipe([["SET", key, idx, "NX", "EX", 4 * 86400], ["GET", key]]);
-  return Math.min(+pinned, count - 1);
+  const idx = createHmac("sha256", secret).update("mp-daily:" + day).digest().readUInt32BE(0) % Math.min(DAILY_POOL, P.length);
+  const key = "dtn:" + day;
+  const [, pinned] = await pipe([["SET", key, P[idx].name, "NX", "EX", 4 * 86400], ["GET", key]]);
+  return byName.get(pinned) || P[idx];
 }
+
+/** What the browser is told about a guessed player (or the answer, once the game is over). */
+export const playerView = p => ({ name: p.name, country: p.country, pos: p.pos, born: p.born, clubs: p.clubs, cur: p.cur });
 
 // ------------------------------------------------------------------ clues (same rules as the browser)
 const cont = (C, c) => (C[c] && C[c].cont) || "";

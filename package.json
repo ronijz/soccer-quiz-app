@@ -4,7 +4,9 @@
   "type": "module",
   "description": "Mystery Player: daily football guessing game (PWA) with ranked leaderboards",
   "scripts": {
-    "test": "node --test tests/api.test.mjs"
+    "test": "node --test tests/api.test.mjs tests/data.test.mjs"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

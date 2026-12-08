@@ -1,7 +1,7 @@
 {
   "name": "Mystery Player – Football Quiz",
   "short_name": "Mystery Player",
-  "description": "Guess the mystery footballer in 8 tries. Daily puzzle, 1,000 players, 6 languages.",
+  "description": "Guess the mystery footballer in 8 tries. Daily puzzle, 5,000 players, 5 languages.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
