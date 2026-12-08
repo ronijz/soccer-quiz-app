@@ -1,0 +1,9 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+# Local tools
+.netlify/
+node_modules/
+.wikidata_cache/
+__pycache__/

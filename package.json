@@ -1,0 +1,10 @@
+{
+  "name": "soccer-quiz-app",
+  "private": true,
+  "type": "module",
+  "description": "Mystery Player: daily football guessing game (PWA) with ranked leaderboards",
+  "scripts": {
+    "test": "node --test tests/api.test.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

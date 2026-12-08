@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f6c36">
-<meta name="description" content="Guess the mystery footballer in 8 tries. Daily puzzle, 1,000 players, 6 languages.">
+<meta name="description" content="Guess the mystery footballer in 8 tries. Ranked daily puzzle, weekly leaderboards, 1,000 players, 6 languages.">
 <title>Mystery Player</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f6c36'/%3E%3Cpath d='M22 10 L12 14 L4 26 L12 33 L17 29 L17 56 L47 56 L47 29 L52 33 L60 26 L52 14 L42 10 Q32 18 22 10Z' fill='%23fff'/%3E%3Ctext x='32' y='49' text-anchor='middle' font-family='Arial' font-weight='900' font-size='24' fill='%230f6c36'%3E%3F%3C/text%3E%3C/svg%3E">
@@ -14,53 +14,71 @@
 /* VOICE occasion: a quick, lively daily football game, used mostly on phones
    IDEA a matchday scoreboard beside the pitch, the mystery player's shirt on the grass
    PICTURE striped pitch with chalk lines and a jersey showing "?" that reveals the name and guess count
-   COLOUR pitch green band, chalk white, referee-card yellow for "close", card red for a loss
+   COLOUR pitch green band, chalk white, referee-card yellow for "close", card red for losses and lives
    TYPE Saira Condensed (shirt and scoreboard lettering) + Inter, system fallbacks for Chinese, Hindi, Arabic
-   LAYOUT phone: header, mode tabs, shirt, input, clue board; laptop: pitch column at the start, play column beside it */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1510);--ink:light-dark(#0d1a12,#eef5f0);--soft:light-dark(#566a5d,#9fb3a6);--line:light-dark(#dfe7e2,#22352a);--card:light-dark(#f3f7f4,#13221a);--pitch:#127a3e;--pitch2:#0f6c36;--hit:#148a42;--near:#f2c300;--miss:light-dark(#dde4e0,#2a3a31)}
+   LAYOUT phone: header, game tabs, pitch (mode, run strip, shirt, hints), clue board, bottom tab bar; laptop: pitch column beside the board */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1510);--ink:light-dark(#0d1a12,#eef5f0);--soft:light-dark(#566a5d,#9fb3a6);--line:light-dark(#dfe7e2,#22352a);--card:light-dark(#f3f7f4,#13221a);--pitch:#127a3e;--pitch2:#0f6c36;--hit:#148a42;--near:#f2c300;--miss:light-dark(#dde4e0,#2a3a31);--red:#e0443b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,"Noto Sans","Noto Sans SC","PingFang SC","Microsoft YaHei","Noto Sans Devanagari","Noto Sans Arabic",sans-serif;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,"Noto Sans","Noto Sans SC","PingFang SC","Microsoft YaHei","Noto Sans Devanagari","Noto Sans Arabic",sans-serif;overflow-x:clip;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
 h1,.disp{font-family:"Saira Condensed","Arial Narrow",system-ui,sans-serif}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px max(4vw,16px,env(safe-area-inset-left));padding-top:max(12px,env(safe-area-inset-top));background:var(--pitch2);color:#fff}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px max(4vw,16px);padding-top:max(12px,env(safe-area-inset-top));background:var(--pitch2);color:#fff}
 h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:800}
 .tools{display:flex;gap:8px;align-items:center}
 select,.hbtn{font:600 15px Inter,system-ui,sans-serif;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.2);color:#fff;padding:0 12px;cursor:pointer}
 select option{color:#111;background:#fff}
 .hbtn{background:#fff;color:var(--pitch2);border:0}
-.hbtn[hidden]{display:none}
-nav.games{display:flex;gap:4px;overflow-x:auto;background:var(--pitch2);padding:0 max(4vw,16px) 0;border-top:1px solid rgba(255,255,255,.15)}
+nav.games{display:flex;gap:4px;overflow-x:auto;background:var(--pitch2);padding:0 max(4vw,16px);border-top:1px solid rgba(255,255,255,.15)}
 nav.games button{flex:none;border:0;background:none;color:rgba(255,255,255,.75);font:600 15px Inter,system-ui,sans-serif;padding:12px 14px;min-height:46px;border-bottom:4px solid transparent;cursor:pointer}
 nav.games button[aria-selected=true]{color:#fff;border-bottom-color:var(--near)}
 nav.games button:disabled{cursor:default}
 nav.games small{margin-inline-start:6px;font-size:12px;background:rgba(255,255,255,.18);border-radius:99px;padding:2px 8px}
-main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);max-width:1240px;margin:0 auto}
-.pitch{position:relative;background:repeating-linear-gradient(90deg,var(--pitch) 0 48px,var(--pitch2) 48px 96px);color:#fff;padding:18px 20px 22px;display:flex;flex-direction:column;align-items:center;gap:12px;overflow:hidden}
+.ios{margin:0;padding:10px max(4vw,16px);background:var(--near);color:#1b1600;font-size:15px}
+/* ---------- play */
+#v-play{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);max-width:1240px;margin:0 auto}
+.pitch{position:relative;background:repeating-linear-gradient(90deg,var(--pitch) 0 48px,var(--pitch2) 48px 96px);color:#fff;padding:16px 18px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;overflow:hidden}
 .pitch>svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.modes{position:relative;display:flex;gap:4px;background:rgba(0,0,0,.25);padding:4px;border-radius:999px}
+.pitch>*{position:relative}
+.modes{display:flex;gap:4px;background:rgba(0,0,0,.25);padding:4px;border-radius:999px}
 .modes button{border:0;background:none;color:#fff;font:600 15px Inter,system-ui,sans-serif;padding:8px 16px;border-radius:999px;min-height:40px;cursor:pointer}
 .modes button[aria-pressed=true]{background:#fff;color:var(--pitch2)}
-.shirt{position:relative;width:min(240px,62vw);filter:drop-shadow(0 10px 0 rgba(0,0,0,.18))}
+#status{width:100%;max-width:320px;text-align:center}
+.run{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;font-size:15px}
+.run b{color:var(--near)}
+.hearts{display:inline-flex;gap:3px}
+.heart{width:22px;height:22px;fill:rgba(0,0,0,.35);stroke:rgba(255,255,255,.5);stroke-width:1.2}
+.heart.on{fill:var(--red);stroke:#fff}
+.risk,.pnote{margin:4px 0 0;font-size:13px;opacity:.9}
+.cd{margin:6px 0 0;font-size:14px}
+.cd b{font:800 20px "Saira Condensed",sans-serif;letter-spacing:.02em}
+.shirt{width:min(220px,56vw);filter:drop-shadow(0 10px 0 rgba(0,0,0,.18))}
 .shirt svg{width:100%;display:block}
-.tries{position:relative;display:flex;gap:6px}
+.tries{display:flex;gap:6px}
 .tries i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.92)}
 .tries i.used{background:rgba(0,0,0,.3)}
-.hints{position:relative;width:100%;max-width:320px;background:rgba(0,0,0,.28);border-radius:12px;padding:10px 14px;font-size:15px}
+.hints{width:100%;max-width:320px;background:rgba(0,0,0,.28);border-radius:12px;padding:10px 14px;font-size:15px}
 .hints p{margin:3px 0}
-.hints b{color:var(--near)}
-.pool{position:relative;font-size:14px;display:flex;gap:8px;align-items:center}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:34px}
+.hrow b{color:var(--near)}
+.hrow .lk{opacity:.75;font-size:13px}
+.hint{border:0;border-radius:8px;background:var(--near);color:#1b1600;font:600 14px Inter,system-ui,sans-serif;padding:6px 14px;min-height:34px;cursor:pointer}
+.hcost{font-size:12px;opacity:.8}
+.pool{display:flex;gap:8px;align-items:center;font-size:14px}
 .pool select{min-height:40px;font-size:14px}
-.pool[hidden],.ios[hidden]{display:none}
-.play{padding:18px max(3vw,16px) 32px}
+.play{padding:18px max(3vw,16px) 28px}
 .ask{position:relative;max-width:600px}
 .ask label{display:block;font-weight:600;margin-bottom:6px}
 .row{display:flex;gap:8px}
-input{flex:1;font:16px Inter,system-ui,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+input{flex:1;font:16px Inter,system-ui,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px;width:100%}
 input:focus,button:focus-visible,select:focus-visible{outline:3px solid var(--near);outline-offset:2px}
 .btn{border:0;border-radius:10px;padding:0 18px;min-height:48px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;background:var(--pitch);color:#fff}
 .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.cta{background:var(--near);color:#1b1600;width:100%;margin-top:12px}
 .btn:disabled{opacity:.5;cursor:default}
+#msg{color:var(--red);font-size:14px;margin:6px 0 0;min-height:0}
+#msg:empty{display:none}
 .sug{position:absolute;inset-inline:0;top:100%;z-index:5;margin:4px 0 0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18)}
 .sug:empty{display:none}
 .sug button{width:100%;display:flex;align-items:center;gap:10px;text-align:start;border:0;background:none;color:var(--ink);font:16px Inter,system-ui,sans-serif;padding:8px 10px;border-radius:8px;min-height:44px;cursor:pointer}
@@ -82,35 +100,72 @@ input:focus,button:focus-visible,select:focus-visible{outline:3px solid var(--ne
 .g .hit{background:var(--hit);color:#fff}
 .g .near{background:var(--near);color:#1b1600}
 .empty,.loading{color:var(--soft);border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center}
+.empty .acts{justify-content:center}
 .loading::before{content:"";display:inline-block;width:16px;height:16px;border:3px solid var(--line);border-top-color:var(--pitch);border-radius:50%;margin-inline-end:8px;vertical-align:-3px;animation:spin .8s linear infinite}
 .end{margin-top:16px;padding:16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .end h2{margin:0 0 4px;font-size:30px;line-height:1.05}
-.end .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bd{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+.bd td{padding:6px 0;border-bottom:1px solid var(--line)}
+.bd td:last-child{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bd .tot td{font:800 22px "Saira Condensed",system-ui,sans-serif;border-bottom:0;color:var(--hit)}
+.ev{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--near) 22%,transparent);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:20px;max-width:600px}
-.stats div{background:var(--card);border-radius:10px;padding:10px 4px;text-align:center;font-size:13px;color:var(--soft)}
-.stats b{display:block;font:800 28px "Saira Condensed",system-ui,sans-serif;color:var(--ink)}
+.stats div,.mestats div{background:var(--card);border-radius:10px;padding:10px 4px;text-align:center;font-size:13px;color:var(--soft)}
+.stats b,.mestats b{display:block;font:800 26px "Saira Condensed",system-ui,sans-serif;color:var(--ink)}
 .note{font-size:13px;color:var(--soft);margin-top:12px}
-.ios{margin:0;padding:10px max(4vw,16px);background:var(--near);color:#1b1600;font-size:15px}
 textarea{width:100%;font:14px Inter,system-ui,sans-serif;margin-top:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+/* ---------- ranking & profile */
+.page{max-width:640px;margin:0 auto;padding:18px max(4vw,16px) 28px}
+.page h2{margin:0 0 12px;font-size:32px;line-height:1.05}
+.seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);padding:4px;border-radius:12px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;color:var(--ink);font:600 15px Inter,system-ui,sans-serif;min-height:42px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--pitch);color:#fff}
+.lb{list-style:none;margin:0;padding:0}
+.lb li,.lbme{display:grid;grid-template-columns:2.6em 1.8em minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.lb li:nth-child(-n+3) .rk{background:var(--near);color:#1b1600}
+.rk{font:800 18px "Saira Condensed",system-ui,sans-serif;text-align:center;border-radius:8px;padding:2px 0;font-variant-numeric:tabular-nums}
+.lb .fl,.lbme .fl{font-size:20px;line-height:1}
+.lb .nm,.lbme .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb small,.lbme small{color:var(--soft)}
+.pt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb li.you,.lbme{background:color-mix(in srgb,var(--hit) 14%,transparent);border-radius:10px}
+.lbme{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom));margin-top:10px;border:1px solid var(--hit);background:var(--bg)}
+.mehead{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.bigflag{font-size:52px;line-height:1}
+.mehead h2{margin:0}
+.soft{color:var(--soft)}
+.mestats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.box{margin-top:18px;padding:16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.box h3{margin:0 0 4px;font-size:18px}
+.box p{margin:0 0 12px;color:var(--soft);font-size:14px}
+.box label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+.box select{width:100%;background:var(--bg);color:var(--ink);border:2px solid var(--line);font-weight:400;font-size:16px}
+.box .btn{margin-top:12px;width:100%}
+.fmsg{color:var(--red);font-size:14px;margin:8px 0 0!important}
+.fmsg:empty{display:none}
+.code{font:800 34px "Saira Condensed",monospace;letter-spacing:.2em;text-align:center;padding:8px;border:2px dashed var(--hit);border-radius:10px;margin:8px 0}
+/* ---------- bottom tab bar */
+nav.bottom{position:fixed;inset-inline:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.bottom button{border:0;background:none;color:var(--soft);font:600 13px Inter,system-ui,sans-serif;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+nav.bottom svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.bottom button[aria-current=page]{color:var(--pitch)}
+:root[data-theme=dark] nav.bottom button[aria-current=page]{color:#4cd07d}
 @keyframes pop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.g,.loading::before{animation:none}}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.shirt{width:min(180px,48vw)}}
-@media(max-width:560px){.head{display:none}.g{grid-template-columns:repeat(4,minmax(0,1fr))}.g .pn{grid-column:1/-1;min-height:0}.g>div[data-l]::before{content:attr(data-l);font-size:12px;opacity:.75}.g>div{font-size:13px;padding:6px}}
+@media(max-width:760px){#v-play{grid-template-columns:minmax(0,1fr)}.shirt{width:min(170px,44vw)}}
+@media(max-width:560px){.head{display:none}.g{grid-template-columns:repeat(4,minmax(0,1fr))}.g .pn{grid-column:1/-1;min-height:0}.g>div[data-l]::before{content:attr(data-l);font-size:12px;opacity:.75}.g>div{font-size:13px;padding:6px}.mestats b{font-size:22px}}
 </style>
 </head>
 <body>
 <header>
   <h1 data-t="title">Mystery Player</h1>
   <div class="tools">
-    <label for="lang" class="vh" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Language</label>
+    <label for="lang" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Language</label>
     <select id="lang">
-      <option value="en">English</option>
-      <option value="zh">中文</option>
-      <option value="hi">हिन्दी</option>
-      <option value="es">Español</option>
-      <option value="ar">العربية</option>
-      <option value="fr">Français</option>
+      <option value="en">English</option><option value="zh">中文</option><option value="hi">हिन्दी</option>
+      <option value="es">Español</option><option value="ar">العربية</option><option value="fr">Français</option>
     </select>
     <button class="hbtn" id="install" hidden data-t="install">Install app</button>
   </div>
@@ -121,7 +176,8 @@ textarea{width:100%;font:14px Inter,system-ui,sans-serif;margin-top:8px;border-r
   <button role="tab" aria-selected="false" disabled><span data-t="gCareer">Career Path</span><small data-t="soon">Coming soon</small></button>
   <button role="tab" aria-selected="false" disabled><span data-t="gHigher">Higher or Lower</span><small data-t="soon">Coming soon</small></button>
 </nav>
-<main>
+
+<main id="v-play">
   <section class="pitch" aria-label="Mystery player">
     <svg class="lines" viewBox="0 0 380 600" preserveAspectRatio="none" aria-hidden="true">
       <g fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3">
@@ -130,15 +186,16 @@ textarea{width:100%;font:14px Inter,system-ui,sans-serif;margin-top:8px;border-r
     </svg>
     <div class="modes" role="group">
       <button id="mDaily" aria-pressed="true" data-t="daily">Daily</button>
-      <button id="mFree" aria-pressed="false" data-t="free">Free play</button>
+      <button id="mFree" aria-pressed="false" data-t="free">Practice</button>
     </div>
-    <div class="shirt" id="shirt"></div>
-    <div class="tries" id="tries"></div>
-    <div class="hints" id="hints"></div>
+    <div id="status"></div>
     <div class="pool" id="poolBox" hidden>
       <label for="pool" data-t="pool">Players</label>
       <select id="pool"><option value="300" data-t="poolTop">Top 300 most famous</option><option value="all" data-t="poolAll">All players</option></select>
     </div>
+    <div class="shirt" id="shirt"></div>
+    <div class="tries" id="tries"></div>
+    <div class="hints" id="hints" hidden></div>
   </section>
   <section class="play">
     <div class="ask">
@@ -148,6 +205,7 @@ textarea{width:100%;font:14px Inter,system-ui,sans-serif;margin-top:8px;border-r
         <button class="btn ghost" id="giveup" data-t="giveUp">Give up</button>
       </div>
       <ul class="sug" id="sug" role="listbox"></ul>
+      <p id="msg" role="alert"></p>
     </div>
     <div class="key">
       <span style="--c:var(--hit)" data-t="keyExact">Exact match</span>
@@ -156,279 +214,64 @@ textarea{width:100%;font:14px Inter,system-ui,sans-serif;margin-top:8px;border-r
     </div>
     <div class="board">
       <div class="head"><span data-t="cPlayer">Player</span><span data-t="cCountry">Country</span><span data-t="cPos">Position</span><span data-t="cBorn">Born</span><span data-t="cClubs">Clubs</span></div>
-      <div id="rows"><div class="loading">Loading players…</div></div>
+      <div id="rows"><div class="loading">Loading…</div></div>
     </div>
     <div id="end"></div>
     <div class="stats" id="stats"></div>
     <p class="note" id="note"></p>
   </section>
 </main>
-<script>
-{
-// =================================================================== TRANSLATIONS
-const T={
-en:{title:"Mystery Player",daily:"Daily",free:"Free play",gMystery:"Mystery Player",gCareer:"Career Path",gHigher:"Higher or Lower",soon:"Coming soon",
- guessLabel:"Guess the player",ph:"Start typing a name…",giveUp:"Give up",keyExact:"Exact match",keyClose:"Close: same continent, born within 3 years, or a shared club",keyArrow:"↑ ↓ mystery player born later / earlier",
- cPlayer:"Player",cCountry:"Country",cPos:"Position",cBorn:"Born",cClubs:"Clubs",left:n=>`${n} guesses left`,hCont:"Continent",hClub:"First club",hInit:"First letter",locked:n=>`unlocks after ${n} misses`,
- empty:"Type a name above. Every guess fills a row of clues.",win:n=>`Goal! It's ${n}`,lose:n=>`Full time. It was ${n}`,copy:"Copy result",copied:"Copied!",next:"Next player",playFree:"Play free mode",
- played:"Played",winPct:"Win %",streak:"Streak",best:"Best",noMatch:"No player found",loading:"Loading players…",loadErr:"Could not load the players. Check your connection and reload.",
- install:"Install app",ios:"On iPhone or iPad: tap Share in Safari, then “Add to Home Screen”.",allMatch:"All match",shared:s=>`Shared: ${s}`,noShared:"No shared club",
- pool:"Players",poolTop:"Top 300 most famous",poolAll:"All players",note:n=>`${n} players from Wikidata. Clubs are senior clubs in the order played.`,born:"born",
- pos:{GK:"Goalkeeper",DF:"Defender",MF:"Midfielder",FW:"Forward"},cont:{EU:"Europe",SA:"South America",NA:"North America",AF:"Africa",AS:"Asia",OC:"Oceania"}},
-zh:{title:"神秘球员",daily:"每日挑战",free:"自由模式",gMystery:"神秘球员",gCareer:"职业生涯",gHigher:"高还是低",soon:"即将推出",
- guessLabel:"猜猜这位球员",ph:"输入球员名字…",giveUp:"放弃",keyExact:"完全正确",keyClose:"接近：同一大洲、出生相差 3 年以内，或效力过同一俱乐部",keyArrow:"↑ ↓ 神秘球员出生更晚 / 更早",
- cPlayer:"球员",cCountry:"国家",cPos:"位置",cBorn:"出生",cClubs:"俱乐部",left:n=>`还剩 ${n} 次机会`,hCont:"所在大洲",hClub:"第一家俱乐部",hInit:"名字首字母",locked:n=>`猜错 ${n} 次后解锁`,
- empty:"在上方输入名字。每次猜测都会显示一行线索。",win:n=>`进球！答案是 ${n}`,lose:n=>`比赛结束。答案是 ${n}`,copy:"复制结果",copied:"已复制！",next:"下一位球员",playFree:"玩自由模式",
- played:"已玩",winPct:"胜率",streak:"连胜",best:"最佳",noMatch:"未找到球员",loading:"正在加载球员…",loadErr:"无法加载球员数据。请检查网络后刷新。",
- install:"安装应用",ios:"在 iPhone 或 iPad 上：点击 Safari 的“分享”，然后选择“添加到主屏幕”。",allMatch:"全部相同",shared:s=>`共同效力：${s}`,noShared:"无共同俱乐部",
- pool:"球员范围",poolTop:"最著名的 300 人",poolAll:"全部球员",note:n=>`数据来自维基数据的 ${n} 名球员。俱乐部为成年队，按效力顺序排列。`,born:"出生于",
- pos:{GK:"门将",DF:"后卫",MF:"中场",FW:"前锋"},cont:{EU:"欧洲",SA:"南美洲",NA:"北美洲",AF:"非洲",AS:"亚洲",OC:"大洋洲"}},
-hi:{title:"मिस्ट्री खिलाड़ी",daily:"रोज़ाना",free:"फ़्री प्ले",gMystery:"मिस्ट्री खिलाड़ी",gCareer:"करियर पाथ",gHigher:"ज़्यादा या कम",soon:"जल्द आ रहा है",
- guessLabel:"खिलाड़ी का अनुमान लगाएँ",ph:"नाम लिखना शुरू करें…",giveUp:"हार मानें",keyExact:"बिल्कुल सही",keyClose:"क़रीब: एक ही महाद्वीप, 3 साल के अंदर जन्म, या एक ही क्लब",keyArrow:"↑ ↓ मिस्ट्री खिलाड़ी का जन्म बाद में / पहले",
- cPlayer:"खिलाड़ी",cCountry:"देश",cPos:"पोज़िशन",cBorn:"जन्म",cClubs:"क्लब",left:n=>`${n} अनुमान बाक़ी`,hCont:"महाद्वीप",hClub:"पहला क्लब",hInit:"पहला अक्षर",locked:n=>`${n} ग़लत अनुमानों के बाद खुलेगा`,
- empty:"ऊपर कोई नाम लिखें। हर अनुमान से सुरागों की एक पंक्ति भरती है।",win:n=>`गोल! यह ${n} है`,lose:n=>`खेल ख़त्म। यह ${n} था`,copy:"नतीजा कॉपी करें",copied:"कॉपी हो गया!",next:"अगला खिलाड़ी",playFree:"फ़्री प्ले खेलें",
- played:"खेले",winPct:"जीत %",streak:"लगातार",best:"सबसे अच्छा",noMatch:"कोई खिलाड़ी नहीं मिला",loading:"खिलाड़ी लोड हो रहे हैं…",loadErr:"खिलाड़ी डेटा लोड नहीं हुआ। कनेक्शन जाँचें और पेज रीफ़्रेश करें।",
- install:"ऐप इंस्टॉल करें",ios:"iPhone या iPad पर: Safari में शेयर दबाएँ, फिर “Add to Home Screen” चुनें।",allMatch:"सब मेल खाते हैं",shared:s=>`साझा: ${s}`,noShared:"कोई साझा क्लब नहीं",
- pool:"खिलाड़ी",poolTop:"सबसे मशहूर 300",poolAll:"सभी खिलाड़ी",note:n=>`विकिडेटा से ${n} खिलाड़ी। क्लब: सीनियर क्लब, खेलने के क्रम में।`,born:"जन्म",
- pos:{GK:"गोलकीपर",DF:"डिफ़ेंडर",MF:"मिडफ़ील्डर",FW:"फ़ॉरवर्ड"},cont:{EU:"यूरोप",SA:"दक्षिण अमेरिका",NA:"उत्तरी अमेरिका",AF:"अफ़्रीका",AS:"एशिया",OC:"ओशिनिया"}},
-es:{title:"Jugador Misterioso",daily:"Diario",free:"Juego libre",gMystery:"Jugador Misterioso",gCareer:"Trayectoria",gHigher:"¿Más o menos?",soon:"Próximamente",
- guessLabel:"Adivina el jugador",ph:"Escribe un nombre…",giveUp:"Rendirse",keyExact:"Acierto exacto",keyClose:"Cerca: mismo continente, nacido con 3 años o menos de diferencia, o un club en común",keyArrow:"↑ ↓ el jugador misterioso nació después / antes",
- cPlayer:"Jugador",cCountry:"País",cPos:"Posición",cBorn:"Nacimiento",cClubs:"Clubes",left:n=>`Quedan ${n} intentos`,hCont:"Continente",hClub:"Primer club",hInit:"Inicial",locked:n=>`se desbloquea tras ${n} fallos`,
- empty:"Escribe un nombre arriba. Cada intento llena una fila de pistas.",win:n=>`¡Gol! Es ${n}`,lose:n=>`Final del partido. Era ${n}`,copy:"Copiar resultado",copied:"¡Copiado!",next:"Siguiente jugador",playFree:"Jugar modo libre",
- played:"Jugados",winPct:"% victorias",streak:"Racha",best:"Mejor",noMatch:"No se encontró ningún jugador",loading:"Cargando jugadores…",loadErr:"No se pudieron cargar los jugadores. Revisa tu conexión y recarga.",
- install:"Instalar app",ios:"En iPhone o iPad: toca Compartir en Safari y luego “Añadir a pantalla de inicio”.",allMatch:"Todo coincide",shared:s=>`En común: ${s}`,noShared:"Ningún club en común",
- pool:"Jugadores",poolTop:"Los 300 más famosos",poolAll:"Todos",note:n=>`${n} jugadores de Wikidata. Clubes: equipos absolutos en el orden en que jugó.`,born:"nacido en",
- pos:{GK:"Portero",DF:"Defensa",MF:"Centrocampista",FW:"Delantero"},cont:{EU:"Europa",SA:"Sudamérica",NA:"Norteamérica",AF:"África",AS:"Asia",OC:"Oceanía"}},
-ar:{title:"اللاعب الغامض",daily:"اليومي",free:"اللعب الحر",gMystery:"اللاعب الغامض",gCareer:"المسيرة",gHigher:"أكثر أم أقل؟",soon:"قريبًا",
- guessLabel:"خمّن اللاعب",ph:"اكتب اسم لاعب…",giveUp:"استسلام",keyExact:"تطابق تام",keyClose:"قريب: نفس القارة، أو وُلد بفارق 3 سنوات أو أقل، أو نادٍ مشترك",keyArrow:"↑ ↓ اللاعب الغامض وُلد بعد / قبل",
- cPlayer:"اللاعب",cCountry:"الدولة",cPos:"المركز",cBorn:"الميلاد",cClubs:"الأندية",left:n=>`المحاولات المتبقية: ${n}`,hCont:"القارة",hClub:"أول نادٍ",hInit:"الحرف الأول",locked:n=>`يُفتح بعد ${n} أخطاء`,
- empty:"اكتب اسمًا في الأعلى. كل تخمين يملأ صفًا من الأدلة.",win:n=>`هدف! إنه ${n}`,lose:n=>`نهاية المباراة. كان ${n}`,copy:"نسخ النتيجة",copied:"تم النسخ!",next:"اللاعب التالي",playFree:"العب الوضع الحر",
- played:"المباريات",winPct:"نسبة الفوز",streak:"سلسلة الفوز",best:"الأفضل",noMatch:"لم يُعثر على لاعب",loading:"جارٍ تحميل اللاعبين…",loadErr:"تعذّر تحميل بيانات اللاعبين. تحقّق من الاتصال وأعد تحميل الصفحة.",
- install:"تثبيت التطبيق",ios:"على iPhone أو iPad: اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».",allMatch:"الكل متطابق",shared:s=>`مشترك: ${s}`,noShared:"لا نادي مشترك",
- pool:"اللاعبون",poolTop:"أشهر 300 لاعب",poolAll:"كل اللاعبين",note:n=>`${n} لاعب من ويكي بيانات. الأندية: الفرق الأولى بترتيب اللعب.`,born:"مواليد",
- pos:{GK:"حارس مرمى",DF:"مدافع",MF:"لاعب وسط",FW:"مهاجم"},cont:{EU:"أوروبا",SA:"أمريكا الجنوبية",NA:"أمريكا الشمالية",AF:"أفريقيا",AS:"آسيا",OC:"أوقيانوسيا"}},
-fr:{title:"Joueur Mystère",daily:"Quotidien",free:"Jeu libre",gMystery:"Joueur Mystère",gCareer:"Carrière",gHigher:"Plus ou moins ?",soon:"Bientôt",
- guessLabel:"Devine le joueur",ph:"Tape un nom…",giveUp:"Abandonner",keyExact:"Exact",keyClose:"Proche : même continent, né à 3 ans près, ou un club en commun",keyArrow:"↑ ↓ le joueur mystère est né plus tard / plus tôt",
- cPlayer:"Joueur",cCountry:"Pays",cPos:"Poste",cBorn:"Naissance",cClubs:"Clubs",left:n=>`${n} essais restants`,hCont:"Continent",hClub:"Premier club",hInit:"Initiale",locked:n=>`débloqué après ${n} erreurs`,
- empty:"Tape un nom ci-dessus. Chaque essai remplit une ligne d’indices.",win:n=>`But ! C’est ${n}`,lose:n=>`Coup de sifflet final. C’était ${n}`,copy:"Copier le résultat",copied:"Copié !",next:"Joueur suivant",playFree:"Jouer en mode libre",
- played:"Parties",winPct:"% victoires",streak:"Série",best:"Record",noMatch:"Aucun joueur trouvé",loading:"Chargement des joueurs…",loadErr:"Impossible de charger les joueurs. Vérifie ta connexion et recharge.",
- install:"Installer l’app",ios:"Sur iPhone ou iPad : touche Partager dans Safari, puis « Sur l’écran d’accueil ».",allMatch:"Tout correspond",shared:s=>`En commun : ${s}`,noShared:"Aucun club en commun",
- pool:"Joueurs",poolTop:"Les 300 plus connus",poolAll:"Tous les joueurs",note:n=>`${n} joueurs issus de Wikidata. Clubs : équipes seniors, dans l’ordre.`,born:"né en",
- pos:{GK:"Gardien",DF:"Défenseur",MF:"Milieu",FW:"Attaquant"},cont:{EU:"Europe",SA:"Amérique du Sud",NA:"Amérique du Nord",AF:"Afrique",AS:"Asie",OC:"Océanie"}}
-};
-const LANGS=Object.keys(T);
 
-// =================================================================== HELPERS
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const FOLD={"ø":"o","ł":"l","đ":"d","ð":"d","ß":"ss","æ":"ae","œ":"oe","ı":"i","þ":"th","ħ":"h"};
-// accent-insensitive key: "Mbappé" -> "mbappe", "Özil" -> "ozil", "Ødegaard" -> "odegaard"
-const fold=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[øłđðßæœıþħ]/g,c=>FOLD[c]);
-const compact=s=>s.replace(/[^a-z0-9]/g,"");
-const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h};
-const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const MAX=8,DAILY_POOL=300,HINTS=[2,4,6];
+<main id="v-rank" class="page" hidden>
+  <h2 class="disp" data-t="navRank">Ranking</h2>
+  <div class="seg" id="seg" role="group">
+    <button data-b="week" aria-pressed="true" data-t="lbWeek">This week</button>
+    <button data-b="all" aria-pressed="false" data-t="lbAll">All time</button>
+    <button data-b="nations" aria-pressed="false" data-t="lbNations">Nations</button>
+  </div>
+  <div id="lbList"></div>
+  <div class="lbme" id="lbMe" hidden></div>
+  <p class="note" id="lbNote"></p>
+</main>
 
-// =================================================================== STATE
-let P=[],C={},L="en",S=null,pick=0,deferred=null;
-const t=()=>T[L];
-const ctry=c=>(C[c]&&C[c][L])||c;
-const flag=c=>(C[c]&&C[c].flag)||"🏳";
-const cont=c=>(C[c]&&C[c].cont)||"";
-const fresh=mode=>{
-  const pool=mode==="daily"?DAILY_POOL:($("pool").value==="all"?P.length:DAILY_POOL);
-  return {mode,day:today(),target:mode==="daily"?hash(today()+"mp")%Math.min(DAILY_POOL,P.length):Math.floor(Math.random()*Math.min(pool,P.length)),guesses:[],done:false,won:false};
-};
+<main id="v-me" class="page" hidden>
+  <div class="mehead" id="meHead"></div>
+  <div class="mestats" id="meStats"></div>
+  <div class="box" id="codeBox" hidden>
+    <h3 data-t="codeTitle">Your recovery code</h3>
+    <p data-t="codeText"></p>
+    <div class="code" id="codeVal" dir="ltr"></div>
+    <button class="btn ghost" id="codeToggle" type="button">Show recovery code</button>
+  </div>
+  <form class="box" id="claimBox" novalidate>
+    <h3 data-t="claimTitle">Your name on the leaderboard</h3>
+    <p data-t="claimText"></p>
+    <label for="cName" data-t="nameLabel">Username</label>
+    <input id="cName" maxlength="16" autocomplete="nickname" autocapitalize="off" spellcheck="false">
+    <label for="cCountry" data-t="countryLabel">Country</label>
+    <select id="cCountry"></select>
+    <p class="fmsg" id="claimMsg" role="alert"></p>
+    <button class="btn" id="claimBtn" data-t="claimBtn">Save name</button>
+  </form>
+  <form class="box" id="restoreBox" novalidate>
+    <h3 data-t="restoreTitle">Already have a name?</h3>
+    <p data-t="restoreText"></p>
+    <label for="rName" data-t="nameLabel">Username</label>
+    <input id="rName" maxlength="16" autocapitalize="off" spellcheck="false">
+    <label for="rCode" data-t="codeLabel">Recovery code</label>
+    <input id="rCode" maxlength="6" autocapitalize="characters" spellcheck="false" dir="ltr">
+    <p class="fmsg" id="restoreMsg" role="alert"></p>
+    <button class="btn ghost" data-t="restoreBtn">Restore</button>
+  </form>
+</main>
 
-// =================================================================== LANGUAGE
-function pickLang(){
-  const saved=load("mp-lang",null);
-  if(LANGS.includes(saved))return saved;
-  for(const l of navigator.languages||[navigator.language||"en"]){const b=(l||"").slice(0,2).toLowerCase();if(LANGS.includes(b))return b}
-  return "en";
-}
-function applyLang(){
-  const d=t();
-  document.documentElement.lang=L;
-  document.documentElement.dir=L==="ar"?"rtl":"ltr";
-  document.title=d.title;
-  document.querySelectorAll("[data-t]").forEach(el=>{const v=d[el.dataset.t];if(typeof v==="string")el.textContent=v});
-  $("q").placeholder=d.ph;$("lang").value=L;
-  $("iosTip").textContent=d.ios;
-}
+<nav class="bottom" aria-label="Main">
+  <button id="n-play" data-v="play" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/></svg><span data-t="navPlay">Play</span></button>
+  <button id="n-rank" data-v="rank"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span data-t="navRank">Ranking</span></button>
+  <button id="n-me" data-v="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span data-t="navMe">Profile</span></button>
+</nav>
 
-// =================================================================== GAME LOGIC
-function compare(g,x){
-  const shared=g.clubs.filter(c=>x.clubs.includes(c));
-  return {
-    country:g.country===x.country?"hit":cont(g.country)&&cont(g.country)===cont(x.country)?"near":"",
-    pos:g.pos===x.pos?"hit":"",
-    born:g.born===x.born?"hit":Math.abs(g.born-x.born)<=3?"near":"",
-    arrow:x.born>g.born?"↑":x.born<g.born?"↓":"",
-    clubs:g.i===x.i?"hit":shared.length?"near":"",shared
-  };
-}
-function finish(won){
-  S.done=true;S.won=won;
-  const k="mp-stats-"+S.mode,st=load(k,{played:0,wins:0,streak:0,best:0});
-  st.played++;if(won){st.wins++;st.streak++;st.best=Math.max(st.best,st.streak)}else st.streak=0;
-  save(k,st);
-}
-function guess(i){
-  if(!S||S.done||S.guesses.includes(i))return;
-  S.guesses.push(i);
-  if(i===S.target)finish(true);else if(S.guesses.length>=MAX)finish(false);
-  $("q").value="";$("sug").innerHTML="";render();
-  if(!S.done)$("q").focus();
-}
-function shareText(){
-  const x=P[S.target],sq=c=>c==="hit"?"🟩":c==="near"?"🟨":"⬛";
-  const lines=S.guesses.map(gi=>{const c=compare(P[gi],x);return [c.country,c.pos,c.born,c.clubs].map(sq).join("")});
-  return `${t().title} ${S.mode==="daily"?S.day:"("+t().free+")"} ${S.won?S.guesses.length:"X"}/${MAX}\n${lines.join("\n")}\n${location.href.split("#")[0]}`;
-}
-
-// =================================================================== SEARCH (accent-insensitive, ranked)
-function search(qs){
-  const q=fold(qs.trim()),qc=compact(q);
-  if(!qc)return [];
-  const out=[];
-  for(const p of P){
-    if(S.guesses.includes(p.i))continue;
-    let r=-1;
-    if(p.k.startsWith(q))r=0;
-    else if(p.w.some(w=>w.startsWith(q)))r=1;
-    else if(p.k.includes(q)||p.kc.includes(qc))r=2;
-    if(r>=0)out.push([r,p.i]);
-  }
-  out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]); // then by fame (file order)
-  return out.slice(0,8).map(x=>P[x[1]]);
-}
-function suggest(){
-  const v=$("q").value;
-  if(!v.trim()){$("sug").innerHTML="";return}
-  const list=search(v);pick=0;
-  $("sug").innerHTML=list.length?list.map((p,k)=>`<li><button data-i="${p.i}" class="${k?"":"on"}" role="option">
-      <span class="fl">${flag(p.country)}</span><span class="nm">${esc(p.name)}<br><span class="ct">${esc(ctry(p.country))}</span></span>
-      <span class="badge ${p.pos}">${esc(t().pos[p.pos])}</span></button></li>`).join("")
-    :`<li><button disabled>${esc(t().noMatch)}</button></li>`;
-}
-
-// =================================================================== DRAWING
-function shirtSVG(){
-  const x=P[S.target],label=S.done?x.name.split(" ").slice(-1)[0].toUpperCase():"?";
-  const fs=label.length>10?20:label.length>7?26:label.length>1?34:120;
-  const col=S.done?(S.won?"#f2c300":"#d6332b"):"#ffffff",ink=S.done&&!S.won?"#fff":"#0f6c36";
-  const F='font-family="Saira Condensed,Arial Narrow,sans-serif" font-weight="800" text-anchor="middle"';
-  return `<svg viewBox="0 0 240 230" role="img" aria-label="${S.done?esc(x.name):"?"}">
-    <path d="M78 12 L40 26 L4 70 L36 100 L54 84 L54 222 L186 222 L186 84 L204 100 L236 70 L200 26 L162 12 Q120 40 78 12Z" fill="${col}" stroke="rgba(0,0,0,.25)" stroke-width="3"/>
-    <path d="M186 84 L186 222 L160 222 L160 70Z" fill="rgba(0,0,0,.08)"/>
-    <path d="M78 12 Q120 40 162 12" fill="none" stroke="${ink}" stroke-width="8"/>
-    ${S.done?`<text x="120" y="88" ${F} font-size="${fs}" fill="${ink}">${esc(label)}</text><text x="120" y="190" ${F} font-size="80" fill="${ink}">${S.guesses.length}</text>`
-            :`<text x="120" y="180" ${F} font-size="120" fill="${ink}">?</text>`}
-  </svg>`;
-}
-function render(){
-  const d=t();
-  $("note").textContent=d.note(P.length.toLocaleString(L));
-  if(!S)return;
-  const x=P[S.target],n=S.guesses.length-(S.won?1:0);
-  $("mDaily").setAttribute("aria-pressed",S.mode==="daily");
-  $("mFree").setAttribute("aria-pressed",S.mode==="free");
-  $("poolBox").hidden=S.mode!=="free";
-  $("shirt").innerHTML=shirtSVG();
-  $("tries").innerHTML=Array.from({length:MAX},(_,k)=>`<i class="${k<S.guesses.length?"used":""}"></i>`).join("");
-  $("tries").setAttribute("aria-label",d.left(MAX-S.guesses.length));
-  const hv=[d.cont[cont(x.country)]||ctry(x.country),x.clubs[0],x.name[0]];
-  $("hints").innerHTML=`<p>${esc(d.left(MAX-S.guesses.length))}</p>`+[d.hCont,d.hClub,d.hInit].map((h,k)=>
-    `<p>${esc(h)}: ${n>=HINTS[k]||S.done?"<b>"+esc(hv[k])+"</b>":esc(d.locked(HINTS[k]))}</p>`).join("");
-  $("rows").innerHTML=S.guesses.length?S.guesses.slice().reverse().map(gi=>{
-    const g=P[gi],c=compare(g,x);
-    return `<div class="g">
-      <div class="pn">${esc(g.name)}</div>
-      <div class="${c.country}" data-l="${esc(d.cCountry)}">${flag(g.country)} ${esc(ctry(g.country))}</div>
-      <div class="${c.pos}" data-l="${esc(d.cPos)}">${esc(d.pos[g.pos])}</div>
-      <div class="${c.born}" data-l="${esc(d.cBorn)}"><span dir="ltr">${g.born} ${c.arrow}</span></div>
-      <div class="${c.clubs}" data-l="${esc(d.cClubs)}">${c.clubs==="hit"?esc(d.allMatch):c.shared.length?esc(d.shared(c.shared.join(", "))):esc(d.noShared)}</div>
-    </div>`}).join(""):`<div class="empty">${esc(d.empty)}</div>`;
-  $("q").disabled=S.done;$("giveup").disabled=S.done;
-  $("end").innerHTML=S.done?`<div class="end">
-      <h2 class="disp">${esc(S.won?d.win(x.name):d.lose(x.name))}</h2>
-      <div>${flag(x.country)} ${esc(ctry(x.country))} · ${esc(d.pos[x.pos])} · ${esc(d.born)} ${x.born}</div>
-      <div class="note">${esc(x.clubs.join(" → "))}</div>
-      <div class="acts"><button class="btn" id="share">${esc(d.copy)}</button>
-      <button class="btn ghost" id="again">${esc(S.mode==="free"?d.next:d.playFree)}</button></div>
-      <div id="shareOut"></div></div>`:"";
-  const st=load("mp-stats-"+S.mode,{played:0,wins:0,streak:0,best:0});
-  $("stats").innerHTML=[[d.played,st.played],[d.winPct,st.played?Math.round(100*st.wins/st.played):0],[d.streak,st.streak],[d.best,st.best]]
-    .map(([l,v])=>`<div><b>${v}</b>${esc(l)}</div>`).join("");
-  if(S.mode==="daily")save("mp-daily",S);
-}
-
-// =================================================================== START-UP
-async function start(hot){
-  L=pickLang();applyLang();
-  $("rows").innerHTML=`<div class="loading">${esc(t().loading)}</div>`;
-  try{
-    const [pr,cr]=await Promise.all([fetch("players.json"),fetch("countries.json")]);
-    if(!pr.ok||!cr.ok)throw new Error("HTTP");
-    const [raw,cc]=await Promise.all([pr.json(),cr.json()]);
-    C=cc;
-    P=raw.map(([name,country,pos,born,clubs],i)=>{const k=fold(name);return {i,name,country,pos,born,clubs:clubs?clubs.split("|"):[],k,kc:compact(k),w:k.split(/[\s\-']+/)}});
-  }catch(e){
-    $("rows").innerHTML=`<div class="empty">${esc(t().loadErr)}</div>`;return;
-  }
-  if(hot&&hot.S&&hot.S.target<P.length)S=hot.S;
-  else{const sv=load("mp-daily",null);S=sv&&sv.day===today()&&sv.target<P.length?sv:fresh("daily")}
-  $("q").disabled=false;
-  render();
-}
-
-// =================================================================== EVENTS
-$("lang").addEventListener("change",e=>{L=e.target.value;save("mp-lang",L);applyLang();render();suggest()});
-$("q").addEventListener("input",suggest);
-$("q").addEventListener("keydown",e=>{
-  const b=[...$("sug").querySelectorAll("button[data-i]")];
-  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
-    if(!b.length)return;e.preventDefault();
-    pick=(pick+(e.key==="ArrowDown"?1:-1)+b.length)%b.length;
-    b.forEach((x,k)=>x.classList.toggle("on",k===pick));b[pick].scrollIntoView({block:"nearest"});
-  }else if(e.key==="Enter"&&b[pick]){e.preventDefault();guess(+b[pick].dataset.i)}
-  else if(e.key==="Escape")$("sug").innerHTML="";
-});
-$("sug").addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(b)guess(+b.dataset.i)});
-document.addEventListener("click",e=>{if(!e.target.closest(".ask"))$("sug").innerHTML=""});
-$("giveup").addEventListener("click",()=>{if(S&&!S.done){finish(false);render()}});
-$("mDaily").addEventListener("click",()=>{if(!P.length)return;const s=load("mp-daily",null);S=s&&s.day===today()?s:fresh("daily");render()});
-$("mFree").addEventListener("click",()=>{if(!P.length)return;if(S.mode!=="free")S=fresh("free");render()});
-$("pool").addEventListener("change",()=>{if(S&&S.mode==="free"&&!S.guesses.length){S=fresh("free");render()}});
-$("end").addEventListener("click",async e=>{
-  if(e.target.id==="again"){S=fresh("free");render();$("q").focus()}
-  if(e.target.id==="share"){
-    const txt=shareText();
-    try{await navigator.clipboard.writeText(txt);e.target.textContent=t().copied}
-    catch(err){$("shareOut").innerHTML=`<textarea rows="${S.guesses.length+3}" readonly>${esc(txt)}</textarea>`}
-  }
-});
-
-// =================================================================== PWA: service worker + install button
-const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
-if("serviceWorker" in navigator&&/^https:|^http:\/\/localhost/.test(location.href)){
-  navigator.serviceWorker.register("sw.js").catch(()=>{});
-}
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;if(!standalone)$("install").hidden=false});
-const iOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-if(iOS&&!standalone)$("install").hidden=false;
-$("install").addEventListener("click",async()=>{
-  if(deferred){deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$("install").hidden=true}
-  else $("iosTip").hidden=!$("iosTip").hidden;
-});
-window.addEventListener("appinstalled",()=>{$("install").hidden=true});
-
-window.claude?.hot?.snapshot?.(()=>({S}));
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
-}
-</script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

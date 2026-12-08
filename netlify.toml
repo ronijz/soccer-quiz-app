@@ -1,0 +1,30 @@
+# Netlify settings for Mystery Player
+[build]
+  publish = "."          # the app is plain files: no build step needed
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# The service worker must always be fresh so updates reach installed apps
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# Don't serve server code, tests or tools as public files
+[[redirects]]
+  from = "/netlify/*"
+  to = "/404"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/tests/*"
+  to = "/404"
+  status = 404
+  force = true
+[[redirects]]
+  from = "/build_players.py"
+  to = "/404"
+  status = 404
+  force = true
