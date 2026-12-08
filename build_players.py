@@ -1,26 +1,35 @@
 #!/usr/bin/env python3
 """
-build_players.py - builds players.json and countries.json for the Mystery Player app.
+build_players.py - builds the player data for the Mystery Player app.
 
 Data source: Wikidata (free, no API key) through its SPARQL endpoint.
-Re-run it any time to pick up transfers:   python3 build_players.py
-(Add --cache to keep raw Wikidata answers on disk while you tweak the cleaning rules.)
+Re-run it any time to pick up transfers:
+
+    python3 build_players.py                                  # 5,000 players, 66% current
+    python3 build_players.py --total 6000 --current-share 0.7 # bigger roster, more current
+    python3 build_players.py --cache                          # keep raw answers in .wikidata_cache/
+                                                              # so re-runs that only change rules are instant
 
 Output
-  players.json    [["Player Name", "Country", "POS", 1987, "Club 1|Club 2"], ...]
-                  sorted from most to least famous (by number of Wikipedia
-                  language editions), so the app can pick daily players from
-                  the best-known ones.
+  players.json    [["Player Name", "Country", "POS", 1987, "Club 1|Club 2", 1], ...]
+                  sorted from most to least famous (by number of Wikipedia language
+                  editions), so the app picks daily players from the best-known ones.
+                  The optional 6th value is the position (0-based) of the player's
+                  CURRENT club in the club list; it is only there for current players.
   countries.json  {"Argentina": {"flag": "🇦🇷", "cont": "SA", "en": "Argentina", "zh": "阿根廷", ...}}
+  kits.json       {"clubs": {"Barcelona": ["#A50044", "#004D98"]}, "nations": {"Argentina": [...]}}
+                  kit colours found on Wikidata. Hand-made fixes go in kit_overrides.json,
+                  which the app applies on top (no need to re-run this script for those).
 
 How players are chosen
-  1. Candidates: male association football players with at least MIN_SITELINKS
+  1. Candidates: male association football players with at least --min-sitelinks
      Wikipedia language pages (a solid, free measure of fame).
-  2. "Active" = alive, born 1982 or later, and has an open-ended club spell
-     that started in 2005 or later.  Everyone else counts as a legend.
-  3. Legends: the TARGET_LEGENDS most famous.
-  4. Active: first a minimum quota from each league in LEAGUE_QUOTAS
+  2. "Current" = alive, born 1982 or later, and has an open-ended club spell
+     that started in 2005 or later.  Everyone else counts as a past player.
+  3. Past players: the most famous (total x (1 - current-share)).
+  4. Current players: first a minimum quota from each league in LEAGUE_QUOTAS
      (so MLS, Saudi, Brazil, Argentina... are represented), then the rest by fame.
+  5. Checks at the end: count, no duplicate names, every field present.
 
 Requires: Python 3.8+ and `requests` (pip install requests).
 """
@@ -38,16 +47,25 @@ HEADERS = {
     "User-Agent": "soccer-quiz-app-builder/1.0 (open-source educational script)",
     "Accept": "application/sparql-results+json",
 }
-LANGS = ["en", "zh", "hi", "es", "ar", "fr"]
+LANGS = ["en", "zh", "hi", "es", "fr"]
 
-MIN_SITELINKS = 25        # lower it to get a bigger candidate pool
-TARGET_ACTIVE = 750
-TARGET_LEGENDS = 250
+def arg(name, default, cast):
+    if name in sys.argv:
+        return cast(sys.argv[sys.argv.index(name) + 1])
+    return default
+
+
+TOTAL = arg("--total", 5000, int)                  # players in the final file
+CURRENT_SHARE = arg("--current-share", 0.66, float)  # 0.66 = 66% current, 34% past
+MIN_SITELINKS = arg("--min-sitelinks", 20, int)    # lower it if there aren't enough candidates
+TARGET_ACTIVE = round(TOTAL * CURRENT_SHARE)
+TARGET_LEGENDS = TOTAL - TARGET_ACTIVE
 MAX_CLUBS = 12            # keep the file small
 INCLUDE_WOMEN = False     # set True to include women players
-BATCH = 150
+BATCH = 250
 
-# League label regex -> minimum number of active players from that league
+# League label regex -> minimum number of current players from that league, for a
+# roster of 750 current players. Scaled up or down with TARGET_ACTIVE.
 LEAGUE_QUOTAS = {
     r"^Premier League$": 60,
     r"^La Liga$|^LaLiga$": 60,
@@ -63,6 +81,8 @@ LEAGUE_QUOTAS = {
     r"Primeira Liga": 15,
     r"Süper Lig": 15,
 }
+
+QUOTA_SCALE = TARGET_ACTIVE / 750
 
 MUST_HAVE = ["Pelé", "Diego Maradona", "Zinedine Zidane", "Ronaldinho", "Ronaldo",
              "Johan Cruyff", "Paolo Maldini", "Thierry Henry", "David Beckham",
@@ -169,12 +189,21 @@ def label_clause(var, out):
             f'BIND(COALESCE({out}_en, {out}_mul) AS {out})')
 
 
+# Clubs named after a city: "FC Tokyo", "Paris FC", "Los Angeles FC" keep their FC, otherwise they
+# would read as the city itself. And "D.C. United" mustn't become just "United".
+CITY_CLUBS = {"Los Angeles", "Tokyo", "Paris", "Yokohama", "Gifu", "Toronto", "Charlotte", "San Diego",
+              "New York City", "Austin", "Nashville", "Montréal", "Seoul", "Cincinnati", "Dallas", "Imabari", "Ryukyu"}
+
+
 def short_club(name):
-    prev = None
+    full, prev = name, None
     while prev != name:
         prev = name
         name = CLUB_STRIP.sub("", name).strip(" ,")
-    return name or prev
+    name = name or prev
+    if name in CITY_CLUBS or name in ("United", "City", "Club", "Athletic"):
+        return re.sub(r"Football Club|Fútbol Club", "FC", full)
+    return name
 
 
 def ascii_key(s):
@@ -183,7 +212,7 @@ def ascii_key(s):
 
 # ---------------------------------------------------------------- 1. candidates
 def get_candidates():
-    log(f"1/5 Finding footballers with >= {MIN_SITELINKS} Wikipedia editions...")
+    log(f"1/6 Finding footballers with >= {MIN_SITELINKS} Wikipedia editions...")
     sex = "" if INCLUDE_WOMEN else "?p wdt:P21 wd:Q6581097 ."
     rows = sparql(f"""SELECT ?p ?sl WHERE {{
         ?p wdt:P106 wd:Q937857 ; wikibase:sitelinks ?sl . {sex}
@@ -195,7 +224,7 @@ def get_candidates():
 
 # ---------------------------------------------------------------- 2. details
 def get_details(ids):
-    log("2/5 Downloading names, birth dates, positions and countries...")
+    log("2/6 Downloading names, birth dates, positions and countries...")
     P = {i: {"pos": [], "ctry_sport": [], "ctry_cit": [], "clubs": []} for i in ids}
     for k, part in enumerate(chunks(ids, BATCH), 1):
         log(f"    batch {k}/{-(-len(ids) // BATCH)}")
@@ -219,7 +248,7 @@ def get_details(ids):
 
 # ---------------------------------------------------------------- 3. club careers
 def get_clubs(P, ids):
-    log("3/5 Downloading club careers...")
+    log("3/6 Downloading club careers...")
     teams = set()
     for k, part in enumerate(chunks(ids, BATCH), 1):
         log(f"    batch {k}/{-(-len(ids) // BATCH)}")
@@ -245,7 +274,7 @@ def get_clubs(P, ids):
 
 # ---------------------------------------------------------------- 4. countries
 def get_countries(cids):
-    log("4/5 Translating country names into 6 languages...")
+    log("4/6 Translating country names into 5 languages...")
     C = {c: {} for c in cids}
     langs = ",".join(f'"{l}"' for l in LANGS + ["zh-hans", "zh-cn", "mul"])
     for part in chunks(sorted(cids), 200):
@@ -285,6 +314,8 @@ def is_senior_club(t, T):
         return False
     if d["types"] & NATIONAL_TEAM_TYPES:
         return False
+    if re.search(r"\b(national|regional|representative|selection)\b.*\bteam\b|football team$", d["label"], re.I):
+        return False  # Basque Country / Catalonia / Galicia selections are not clubs
     return not NOT_SENIOR.search(d["label"])
 
 
@@ -297,7 +328,7 @@ def career(d, T):
         if name not in seen:
             seen.add(name)
             out.append(name)
-    return out[:MAX_CLUBS], spells
+    return out, spells
 
 
 def flag(c):
@@ -323,7 +354,7 @@ def main():
         if d["country"]: cids.add(d["country"])
     C = get_countries(cids)
 
-    log("5/5 Cleaning, choosing 1,000 players and saving...")
+    log(f"5/6 Cleaning and choosing {TOTAL:,} players ({TARGET_ACTIVE:,} current, {TARGET_LEGENDS:,} past)...")
     rows = []
     for i in ids:
         d = P[i]
@@ -343,11 +374,15 @@ def main():
         if not (active or national or len(clubs) >= 2):
             continue
         current = max(open_spells, key=lambda x: x[0] or 0)[1] if open_spells else None
+        cur_name = short_club(T[current]["label"]) if active and current else None
+        if len(clubs) > MAX_CLUBS:  # keep the file small, but never drop the current club
+            clubs = clubs[:MAX_CLUBS] if not cur_name or cur_name in clubs[:MAX_CLUBS] else clubs[:MAX_CLUBS - 1] + [cur_name]
         rows.append({"qid": i, "sl": cand[i], "name": d["name"].strip(), "country": d["country"],
                      "pos": pos, "born": d["born"], "clubs": clubs, "active": active,
+                     "current": current, "cur_name": cur_name,
                      "leagues": T[current]["leagues"] if current else set()})
 
-    # Deduplicate by name (keep the more famous one)
+    # Deduplicate by name (keep the more famous one): the name is the player's id in the game
     seen, uniq = set(), []
     for r in rows:
         k = ascii_key(r["name"])
@@ -359,6 +394,7 @@ def main():
     active_all = [r for r in uniq if r["active"]]
     picked, chosen = [], set()
     for pat, n in LEAGUE_QUOTAS.items():
+        n = round(n * QUOTA_SCALE)
         rx = re.compile(pat, re.I)
         got = [r for r in active_all if r["qid"] not in chosen and any(rx.search(l) for l in r["leagues"])][:n]
         for r in got:
@@ -368,10 +404,14 @@ def main():
         if len(picked) >= TARGET_ACTIVE: break
         if r["qid"] not in chosen:
             chosen.add(r["qid"]); picked.append(r)
+    picked = picked[:TARGET_ACTIVE]
+    if len(picked) < TARGET_ACTIVE or len(legends) < TARGET_LEGENDS:
+        log(f"    Only {len(picked)} current / {len(legends)} past players found: "
+            f"lower --min-sitelinks (now {MIN_SITELINKS}) to get more candidates.")
 
-    final = sorted(legends + picked[:TARGET_ACTIVE], key=lambda r: -r["sl"])
+    final = sorted(legends + picked, key=lambda r: -r["sl"])
 
-    countries = {}
+    countries, nation_qid = {}, {}
     out = []
     for r in final:
         c = C.get(r["country"], {})
@@ -385,21 +425,111 @@ def main():
                 # Chinese: prefer Simplified (zh-hans / zh-cn) over the generic "zh" label
                 entry[l] = (c.get("zh-hans") or c.get("zh-cn") or c.get("zh") if l == "zh" else c.get(l)) or en
             countries[en] = entry
-        out.append([r["name"], en, r["pos"], r["born"], "|".join(r["clubs"])])
+            nation_qid[en] = r["country"]
+        row = [r["name"], en, r["pos"], r["born"], "|".join(r["clubs"])]
+        if r["cur_name"] and r["cur_name"] in r["clubs"]:
+            row.append(r["clubs"].index(r["cur_name"]))
+        out.append(row)
+
+    # ---- kit colours for current clubs and national teams
+    club_qid = {}
+    for r in final:
+        if r["cur_name"] and r["current"]:
+            club_qid.setdefault(r["cur_name"], r["current"])
+    kits = get_kits(club_qid, nation_qid)
 
     with open("players.json", "w", encoding="utf-8") as f:
-        f.write("[\n" + ",\n".join(json.dumps(p, ensure_ascii=False) for p in out) + "\n]\n")
+        f.write("[\n" + ",\n".join(json.dumps(p, ensure_ascii=False, separators=(",", ":")) for p in out) + "\n]\n")
     with open("countries.json", "w", encoding="utf-8") as f:
         json.dump(dict(sorted(countries.items())), f, ensure_ascii=False, indent=0)
+    with open("kits.json", "w", encoding="utf-8") as f:
+        json.dump(kits, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
+    n_cur = sum(1 for p in out if len(p) > 5)
+    log(f"\nSaved {len(out):,} players ({n_cur:,} current = {n_cur / max(1, len(out)):.0%}, "
+        f"{len(out) - n_cur:,} past) from {len(countries)} countries.")
+    log("Positions:", dict(Counter(p[2] for p in out)))
+    log(f"Kit colours: {len(kits['clubs'])} clubs, {len(kits['nations'])} nations from Wikidata.")
     names = {p[0] for p in out}
     missing = [m for m in MUST_HAVE if m not in names]
-    log(f"\nSaved {len(out)} players ({len(legends)} legends, {len(out) - len(legends)} active) "
-        f"from {len(countries)} countries.")
-    log("Positions:", dict(Counter(p[2] for p in out)))
-    log("Most famous legends:", ", ".join(r["name"] for r in legends[:40]))
     if missing:
         log("Note - not found under these exact names:", ", ".join(missing))
+    problems = validate(out, countries)
+    log("Checks: " + ("all passed" if not problems else "PROBLEMS:\n  " + "\n  ".join(problems[:20])))
+    if problems:
+        sys.exit(1)
+
+
+# ---------------------------------------------------------------- 6. kit colours
+HEX = re.compile(r"^[0-9A-Fa-f]{6}$")
+NOT_SENIOR_NATIONAL = re.compile(r"women|under|\bU-?\d|olympic|amateur|futsal|beach|\bB\b|youth|reserve", re.I)
+
+
+# Wikidata often stores plain web colours ("FF0000"): use real kit tones instead
+KIT_TONES = {"FF0000": "D7182A", "FFFF00": "FFD400", "00FF00": "1E9E4A", "0000FF": "1D3FA6", "000080": "14215E",
+             "00008B": "14215E", "800000": "7A1E2C", "008000": "0E7C3A", "006400": "0E5C32", "FFA500": "F28C28",
+             "800080": "5B2A86", "00FFFF": "3CB8E0", "87CEEB": "7CC4EA", "ADD8E6": "8CC8EC", "808080": "8A949E",
+             "C0C0C0": "B8C0C8", "FF00FF": "D6338C", "FFC0CB": "F4A6C0", "000000": "151515", "A52A2A": "8C2A2A",
+             "FFD700": "F2C230", "4169E1": "2F5FC4", "DC143C": "C8102E", "8B0000": "7A1420"}
+
+
+def pick_colors(hexes):
+    """Two kit colours from Wikidata's list: a strong main colour first, then a contrasting one."""
+    seen = []
+    for h in hexes:
+        h = "#" + KIT_TONES.get(h.upper(), h.upper())
+        if h not in seen:
+            seen.append(h)
+    if not seen:
+        return None
+    light = lambda h: sum(int(h[i:i + 2], 16) for i in (1, 3, 5)) / 3 > 200
+    strong = [h for h in seen if not light(h) and h != "#151515"] or seen
+    main = strong[0]
+    rest = [h for h in seen if h != main]
+    return [main, rest[0] if rest else ("#FFFFFF" if not light(main) else "#151515")]
+
+
+def get_kits(club_qid, nation_qid):
+    log(f"6/6 Kit colours for {len(club_qid)} current clubs and {len(nation_qid)} national teams...")
+    hexes = defaultdict(list)
+    team_ids = sorted(set(club_qid.values()))
+    # national team items: "<Country> national football team" with the country as P17
+    nt_of = {}
+    for part in chunks(sorted(set(nation_qid.values())), 200):
+        for r in sparql(f"""SELECT ?c ?nt ?lab WHERE {{ VALUES ?c {{ {values(part)} }}
+              VALUES ?type {{ wd:Q6979593 wd:Q135408445 }} ?nt wdt:P31 ?type .
+              {{ ?nt wdt:P17 ?c }} UNION {{ ?nt wdt:P1532 ?c }}
+              ?nt rdfs:label ?lab FILTER(LANG(?lab)="en") }}"""):
+            lab = val(r, "lab")
+            if "national" in lab.lower() and not NOT_SENIOR_NATIONAL.search(lab):
+                nt_of.setdefault(qid(r, "c"), qid(r, "nt"))
+    for part in chunks(team_ids + sorted(set(nt_of.values())), 300):
+        for r in sparql(f"""SELECT ?t ?hex WHERE {{ VALUES ?t {{ {values(part)} }}
+              ?t wdt:P6364 ?col . ?col wdt:P465 ?hex }}"""):
+            h = val(r, "hex") or ""
+            if HEX.match(h):
+                hexes[qid(r, "t")].append(h)
+    clubs = {name: pick_colors(hexes[q]) for name, q in club_qid.items()}
+    nations = {en: pick_colors(hexes[nt_of[q]]) for en, q in nation_qid.items() if q in nt_of}
+    return {"clubs": {k: v for k, v in clubs.items() if v}, "nations": {k: v for k, v in nations.items() if v}}
+
+
+def validate(out, countries):
+    problems, seen = [], set()
+    for k, p in enumerate(out):
+        name, country, pos, born, clubs = p[:5]
+        key = ascii_key(name)
+        if key in seen: problems.append(f"duplicate name: {name}")
+        seen.add(key)
+        if not name or country not in countries or pos not in ("GK", "DF", "MF", "FW"):
+            problems.append(f"bad fields: {p}")
+        if not isinstance(born, int) or not 1850 < born < 2015: problems.append(f"bad birth year: {p}")
+        if not clubs: problems.append(f"no clubs: {name}")
+        if len(p) > 5 and not (isinstance(p[5], int) and 0 <= p[5] < len(clubs.split("|"))):
+            problems.append(f"bad current-club index: {p}")
+    if abs(len(out) - TOTAL) > TOTAL * 0.05:
+        problems.append(f"{len(out)} players instead of about {TOTAL}")
+    return problems
 
 
 if __name__ == "__main__":

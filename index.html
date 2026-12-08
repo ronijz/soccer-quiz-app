@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f6c36">
-<meta name="description" content="Guess the mystery footballer in 8 tries. Ranked daily puzzle, weekly leaderboards, 1,000 players, 6 languages.">
+<meta name="description" content="Guess the mystery footballer in 8 tries. Ranked daily puzzle, weekly leaderboards, 5,000 players, 5 languages.">
 <title>Mystery Player</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f6c36'/%3E%3Cpath d='M22 10 L12 14 L4 26 L12 33 L17 29 L17 56 L47 56 L47 29 L52 33 L60 26 L52 14 L42 10 Q32 18 22 10Z' fill='%23fff'/%3E%3Ctext x='32' y='49' text-anchor='middle' font-family='Arial' font-weight='900' font-size='24' fill='%230f6c36'%3E%3F%3C/text%3E%3C/svg%3E">
@@ -15,13 +15,13 @@
    IDEA a matchday scoreboard beside the pitch, the mystery player's shirt on the grass
    PICTURE striped pitch with chalk lines and a jersey showing "?" that reveals the name and guess count
    COLOUR pitch green band, chalk white, referee-card yellow for "close", card red for losses and lives
-   TYPE Saira Condensed (shirt and scoreboard lettering) + Inter, system fallbacks for Chinese, Hindi, Arabic
+   TYPE Saira Condensed (shirt and scoreboard lettering) + Inter, system fallbacks for Chinese, Hindi
    LAYOUT phone: header, game tabs, pitch (mode, run strip, shirt, hints), clue board, bottom tab bar; laptop: pitch column beside the board */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1510);--ink:light-dark(#0d1a12,#eef5f0);--soft:light-dark(#566a5d,#9fb3a6);--line:light-dark(#dfe7e2,#22352a);--card:light-dark(#f3f7f4,#13221a);--pitch:#127a3e;--pitch2:#0f6c36;--hit:#148a42;--near:#f2c300;--miss:light-dark(#dde4e0,#2a3a31);--red:#e0443b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,"Noto Sans","Noto Sans SC","PingFang SC","Microsoft YaHei","Noto Sans Devanagari","Noto Sans Arabic",sans-serif;overflow-x:clip;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,"Noto Sans","Noto Sans SC","PingFang SC","Microsoft YaHei","Noto Sans Devanagari",sans-serif;overflow-x:clip;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
 [hidden]{display:none!important}
 h1,.disp{font-family:"Saira Condensed","Arial Narrow",system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px max(4vw,16px);padding-top:max(12px,env(safe-area-inset-top));background:var(--pitch2);color:#fff}
@@ -94,9 +94,11 @@ input:focus,button:focus-visible,select:focus-visible{outline:3px solid var(--ne
 .board{margin-top:16px}
 .head,.g{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.5fr);gap:6px}
 .head{font-size:13px;color:var(--soft);padding:0 2px 4px}
-.g{margin-bottom:6px;animation:pop .35s ease-out}
+.g{margin-bottom:6px}.g.new{animation:pop .35s ease-out}
 .g>div{border-radius:8px;padding:7px 8px;font-size:14px;line-height:1.25;background:var(--miss);min-height:52px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
-.g .pn{background:var(--card);font-weight:600;border:1px solid var(--line)}
+.g .pn{background:var(--card);font-weight:600;border:1px solid var(--line);flex-direction:row;align-items:center;gap:8px;justify-content:flex-start;text-align:start}
+.g .pn .mk{flex:none;width:26px;height:25px}
+.g .pn .mk svg{width:100%;height:100%;display:block}
 .g .hit{background:var(--hit);color:#fff}
 .g .near{background:var(--near);color:#1b1600}
 .empty,.loading{color:var(--soft);border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center}
@@ -165,7 +167,7 @@ nav.bottom button[aria-current=page]{color:var(--pitch)}
     <label for="lang" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Language</label>
     <select id="lang">
       <option value="en">English</option><option value="zh">中文</option><option value="hi">हिन्दी</option>
-      <option value="es">Español</option><option value="ar">العربية</option><option value="fr">Français</option>
+      <option value="es">Español</option><option value="fr">Français</option>
     </select>
     <button class="hbtn" id="install" hidden data-t="install">Install app</button>
   </div>
@@ -191,7 +193,7 @@ nav.bottom button[aria-current=page]{color:var(--pitch)}
     <div id="status"></div>
     <div class="pool" id="poolBox" hidden>
       <label for="pool" data-t="pool">Players</label>
-      <select id="pool"><option value="300" data-t="poolTop">Top 300 most famous</option><option value="all" data-t="poolAll">All players</option></select>
+      <select id="pool"><option value="300" data-t="poolTop">Top 300 most famous</option><option value="1000" data-t="poolTop1k">Top 1,000</option><option value="all" data-t="poolAll">All players</option></select>
     </div>
     <div class="shirt" id="shirt"></div>
     <div class="tries" id="tries"></div>

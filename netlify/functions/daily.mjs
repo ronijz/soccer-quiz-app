@@ -1,11 +1,11 @@
-// POST /api/daily   { action: "state" | "guess" | "hint" | "giveup", i?, k?, day? }
+// POST /api/daily   { action: "state" | "guess" | "hint" | "giveup", name?, k?, day? }
 // The ranked Daily runs on the server: the browser never knows the answer until the game ends,
 // every guess is checked here, and points are calculated here (never sent by the browser).
 import { cmd, pipe, toObject } from "../lib/redis.mjs";
 import { allow, body, clientIp, handler, json, playerId, tokenFrom } from "../lib/http.mjs";
 import {
   HINT_AT, MAX_GUESSES, anomaly, compare, dailyTarget, dayOf, finishDay, hintValue, loadData,
-  nextDayAt, parseProfile, profileFields, runView, settleMissedDays, statsView, weekOf,
+  nextDayAt, parseProfile, playerView, profileFields, runView, settleMissedDays, statsView, weekOf,
 } from "../lib/game.mjs";
 import { recordPoints, removeFromBoards } from "../lib/boards.mjs";
 
@@ -22,9 +22,10 @@ export default handler(async (req, context) => {
   if (!(await allow("d:" + pid, 60, 60))) return json({ error: "rate" }, 429);
 
   const b = await body(req);
-  const { P, C } = await loadData(new URL(req.url).origin);
+  const data = await loadData(new URL(req.url).origin);
+  const { C, byName } = data;
   const day = dayOf();
-  const target = await dailyTarget(day, P.length);
+  const target = await dailyTarget(day, data);
   const gKey = `g:${day}:${pid}`;
   const [gRaw, pRaw] = await pipe([["GET", gKey], ["HGETALL", "p:" + pid]]);
   const p = parseProfile(toObject(pRaw));
@@ -39,15 +40,17 @@ export default handler(async (req, context) => {
   if (s.missed) Object.assign(events, s);
 
   if (!g) { g = { start: Date.now(), guesses: [], ts: [], hints: [], done: false, won: false }; gChanged = true; }
+  // Guesses are stored by player name (older games stored list positions, which change
+  // whenever players.json is rebuilt: those can't be shown any more, but still count).
 
   const action = b.action || "state";
   if (b.day && b.day !== day && action !== "state") events.newDay = true; // the day rolled over: just send today's state
   else if (!g.done && action === "guess") {
-    const i = b.i;
-    if (!Number.isInteger(i) || i < 0 || i >= P.length) return json({ error: "bad_guess" }, 400);
-    if (!g.guesses.includes(i)) {
-      g.guesses.push(i); g.ts.push(Date.now()); gChanged = true;
-      if (i === target) { g.done = true; g.won = true; }
+    const gp = typeof b.name === "string" && byName.get(b.name);
+    if (!gp) return json({ error: "bad_guess" }, 400);
+    if (!g.guesses.includes(gp.name)) {
+      g.guesses.push(gp.name); g.ts.push(Date.now()); gChanged = true;
+      if (gp === target) { g.done = true; g.won = true; }
       else if (g.guesses.length >= MAX_GUESSES) g.done = true;
     }
   } else if (!g.done && action === "hint") {
@@ -77,16 +80,17 @@ export default handler(async (req, context) => {
   if (pChanged) writes.push(["HSET", "p:" + pid, ...profileFields(p)]);
   if (writes.length) await pipe(writes);
 
-  const t = P[target];
+  const t = target;
   return json({
     day, nextAt: nextDayAt(),
-    guesses: g.guesses.map(i => ({ i, c: compare(P[i], t, C) })),
+    guesses: g.guesses.map(n => byName.get(n)).filter(Boolean).map(p => ({ p: playerView(p), c: compare(p, t, C) })),
+    tries: g.guesses.length,
     hints: HINT_AT.map((at, k) => ({
       at, used: g.hints.includes(k),
       value: g.hints.includes(k) || g.done ? hintValue(k, t, C) : null,
     })),
     done: g.done, won: g.won, gaveUp: !!g.gaveUp,
-    target: g.done ? target : null,
+    target: g.done ? playerView(target) : null,
     result: g.result || null,
     run: runView(p), stats: statsView(p),
     named: !!p.name, events,

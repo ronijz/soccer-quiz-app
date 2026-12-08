@@ -46,16 +46,17 @@ const D = (token, body) => call(daily, "/api/daily", token, body);
 const PR = (token, body) => call(profile, "/api/profile", token, body);
 const LB = (token, board) => call(leaderboard, "/api/leaderboard?board=" + board, token, null, "GET");
 const today = () => new Date(now).toISOString().slice(0, 10);
-const answer = () => +redis.kv.get("dt:" + today());
-const wrongs = n => Array.from({ length: 900 }, (_, i) => i + 50).filter(i => i !== answer()).slice(0, n);
+const NAMES = JSON.parse(readFileSync(new URL("players.json", ROOT), "utf8")).map(p => p[0]);
+const answer = () => redis.kv.get("dtn:" + today());
+const wrongs = n => NAMES.slice(50, 950).filter(x => x !== answer()).slice(0, n);
 
 /** Plays today's Daily like a human: `misses` wrong guesses, then the answer (or a loss). */
 async function play(token, { misses = 0, win = true, hints = [] } = {}) {
   let r = await D(token, { action: "state" });
-  for (const i of wrongs(misses)) { wait(6000); r = await D(token, { action: "guess", i }); }
+  for (const name of wrongs(misses)) { wait(6000); r = await D(token, { action: "guess", name }); }
   for (const k of hints) r = await D(token, { action: "hint", k });
   wait(6000);
-  if (win) r = await D(token, { action: "guess", i: answer() });
+  if (win) r = await D(token, { action: "guess", name: answer() });
   else r = await D(token, { action: "giveup" });
   return r.data;
 }
@@ -81,11 +82,11 @@ test("the answer stays secret until the game ends", async () => {
   assert.equal(s.data.target, null);
   assert.equal(s.data.hints.every(h => h.value === null), true);
   wait(5000);
-  const g = await D(t, { action: "guess", i: wrongs(1)[0] });
+  const g = await D(t, { action: "guess", name: wrongs(1)[0] });
   assert.equal(g.data.guesses.length, 1);
   assert.ok("country" in g.data.guesses[0].c);
   assert.equal(g.data.target, null);
-  assert.equal((await D(t, { action: "guess", i: 99999 })).status, 400);
+  assert.equal((await D(t, { action: "guess", name: "Nobody Atall" })).status, 400);
 });
 
 test("scoring: 3 guesses, no hints, first run day = (80 + 20) x 1.0 = 100", async () => {
@@ -93,7 +94,7 @@ test("scoring: 3 guesses, no hints, first run day = (80 + 20) x 1.0 = 100", asyn
   const r = await play(newToken(), { misses: 2 });
   assert.equal(r.won, true);
   assert.deepEqual([r.result.base, r.result.bonus, r.result.mult, r.result.points], [80, 20, 1, 100]);
-  assert.equal(r.target, answer());
+  assert.equal(r.target.name, answer());
   assert.equal(r.run.days, 1);
 });
 
@@ -102,7 +103,7 @@ test("one ranked result per day: replaying after the end changes nothing", async
   const t = newToken();
   const first = await play(t, { misses: 1 });
   wait(5000);
-  const again = await D(t, { action: "guess", i: wrongs(5)[4] });
+  const again = await D(t, { action: "guess", name: wrongs(5)[4] });
   assert.equal(again.data.guesses.length, first.guesses.length);
   assert.deepEqual(again.data.result, first.result);
   assert.equal(again.data.stats.played, 1);
@@ -125,7 +126,7 @@ test("anti-cheat: an instant win is flagged and gets no leaderboard points", asy
   const t = newToken();
   await D(t, { action: "state" });
   wait(800);
-  const r = await D(t, { action: "guess", i: answer() });
+  const r = await D(t, { action: "guess", name: answer() });
   assert.equal(r.data.result.flagged, true);
   const c = await PR(t, { action: "claim", name: "SpeedyBot", country: "AR" });
   assert.equal(c.status, 200);
@@ -157,7 +158,7 @@ test("recovery code restores the profile on a new device (and brings today's gam
   const { data } = await PR(t1, { action: "claim", name: "Kaka_22", country: "BR" });
   const t2 = newToken();
   await D(t2, { action: "state" }); wait(5000);
-  await D(t2, { action: "guess", i: wrongs(1)[0] });
+  await D(t2, { action: "guess", name: wrongs(1)[0] });
   assert.equal((await PR(t2, { action: "recover", name: "Kaka_22", code: "AAAAAA" })).data.error, "wrong");
   const ok = await PR(t2, { action: "recover", name: "kaka_22", code: data.code.toLowerCase() });
   assert.equal(ok.status, 200);
@@ -203,4 +204,31 @@ test("leaderboard: top 50 plus your exact rank outside it; weekly board resets o
   setDay("2026-12-14");
   assert.equal((await LB(t, "week")).data.me, null, "new week, fresh board");
   assert.ok((await LB(t, "all")).data.me.pts >= 50, "all-time keeps the points");
+});
+
+test("a guess shows the guessed player's details, never the answer's", async () => {
+  setDay("2026-12-20");
+  const t = newToken();
+  await D(t, { action: "state" });
+  wait(5000);
+  const g = (await D(t, { action: "guess", name: wrongs(1)[0] })).data;
+  assert.equal(g.guesses[0].p.name, wrongs(1)[0]);
+  assert.ok(Array.isArray(g.guesses[0].p.clubs));
+  assert.equal(JSON.stringify(g).includes(answer()), false);
+});
+
+test("an older game saved with list positions still loads and keeps its result", async () => {
+  setDay("2026-12-21");
+  const t = newToken();
+  await D(t, { action: "state" });                       // creates the player
+  const key = [...redis.kv.keys()].find(k => k.startsWith("g:2026-12-21:"));
+  redis.kv.set(key, JSON.stringify({ start: now - 60000, guesses: [3, 7], ts: [now - 50000, now - 40000], hints: [], done: false, won: false }));
+  const s = await D(t, { action: "state" });
+  assert.equal(s.status, 200);
+  assert.equal(s.data.guesses.length, 0);                // old positions can't be shown...
+  assert.equal(s.data.tries, 2);                         // ...but still count as tries
+  wait(6000);
+  const r = (await D(t, { action: "guess", name: answer() })).data;
+  assert.equal(r.won, true);
+  assert.equal(r.result.base, 80);                       // 3rd try: 100 - 2x10
 });
