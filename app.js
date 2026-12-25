@@ -45,7 +45,7 @@ const guessRegion = () => { const m = (navigator.language || "").match(/-([A-Z]{
 
 // ===================================================================== state
 let P = [], C = {}, L = "en";
-let view = "play", mode = "daily";
+let view = "play", mode = "daily", game = "mystery";        // game: mystery | career | hol
 let D = null, Derr = null, busy = false, flash = "";       // ranked Daily (from the server)
 let S = null;                                             // practice game (on the device)
 let ME = null, LB = null, LBerr = null, board = "week";   // profile & leaderboard
@@ -111,6 +111,7 @@ function practiceFinish(won) {
   const st = load("mp-stats-free", { played: 0, wins: 0, streak: 0, best: 0 });
   st.played++; if (won) { st.wins++; st.streak++; st.best = Math.max(st.best, st.streak); } else st.streak = 0;
   save("mp-stats-free", st);
+  if (won) window.MPG?.onWin(P[S.target], { src: "practice", tries: S.guesses.length });
 }
 
 // ===================================================================== actions
@@ -122,14 +123,19 @@ async function dailyCall(body) {
   try {
     const wasDone = D && D.done;
     D = await api("/api/daily", { ...body, day: D && D.day });
-    if (D.done && !wasDone) { loadMe(); busy = false; render(); $("end").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (D.done && !wasDone) {
+      if (D.won) window.MPG?.onWin(D.target, { src: "daily", tries: D.tries ?? D.guesses.length, pure: !!(D.result && D.result.bonus > 0) });
+      loadMe(); busy = false; render(); $("end").scrollIntoView({ behavior: "smooth", block: "start" }); return;
+    }
   } catch (e) { flash = e.code === "rate" ? t().err.rate : t().serverErr; }
   busy = false; render();
 }
 async function loadDaily() {
   Derr = null; render();
-  try { D = await api("/api/daily", { action: "state" }); }
-  catch (e) { D = null; Derr = e.code; }
+  try {
+    D = await api("/api/daily", { action: "state" });
+    if (D.done && D.won) window.MPG?.onWin(D.target, { src: "daily", tries: D.tries ?? D.guesses.length, pure: !!(D.result && D.result.bonus > 0) });
+  } catch (e) { D = null; Derr = e.code; }
   render();
 }
 async function loadMe() {
@@ -210,13 +216,13 @@ const FALLBACK = [["#1D4E89", "#F2C94C"], ["#B3202A", "#FFFFFF"], ["#0E7C47", "#
   ["#F4F1EA", "#1F3A93"], ["#5B2A86", "#F7C548"], ["#F28C28", "#1B1B1B"], ["#0F8B8D", "#F4F1EA"],
   ["#111111", "#E9C46A"], ["#8C1C13", "#F2E8CF"], ["#2E86DE", "#FFFFFF"], ["#FFD23F", "#0B3954"]];
 const hashStr = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; };
+const toKit = ([body, accent, pat = "solid", sleeves]) => ({ body, accent, pat, sleeves: sleeves || body });
 function kitFor(p) {
   const club = p.cur !== null && p.cur !== undefined ? p.clubs[p.cur] : null;
-  const k = (club && (KO.clubs[club] || KITS.clubs[club])) || KO.nations[p.country] || KITS.nations[p.country]
-    || FALLBACK[hashStr(club || p.country || p.name) % FALLBACK.length];
-  const [body, accent, pat = "solid", sleeves] = k;
-  return { body, accent, pat, sleeves: sleeves || body };
+  return toKit((club && (KO.clubs[club] || KITS.clubs[club])) || KO.nations[p.country] || KITS.nations[p.country]
+    || FALLBACK[hashStr(club || p.country || p.name) % FALLBACK.length]);
 }
+const clubKit = club => toKit(KO.clubs[club] || KITS.clubs[club] || FALLBACK[hashStr(club) % FALLBACK.length]);
 const NEUTRAL = { body: "#F3F5F7", accent: "#9AA6B2", pat: "solid", sleeves: "#E1E6EB", neutral: true };
 const lum = hex => {
   const n = parseInt(hex.slice(1), 16), f = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
@@ -433,6 +439,7 @@ function renderMe() {
   }
   $("claimMsg").textContent = formMsg.claim;
   $("restoreMsg").textContent = formMsg.restore;
+  window.MPG?.renderAlbum?.();
 }
 
 // ===================================================================== language & views
@@ -451,19 +458,35 @@ function applyLang() {
   $("q").placeholder = d.ph; $("lang").value = L; $("iosTip").textContent = d.ios;
   $("note").textContent = d.note(num(P.length));
 }
+const GAME_VIEW = { mystery: "v-play", career: "v-career", hol: "v-hol" };
+const GAME_HASH = { mystery: "", career: "#career", hol: "#higher" };
 function render() {
-  for (const v of ["play", "rank", "me"]) { $("v-" + v).hidden = view !== v; $("n-" + v).setAttribute("aria-current", view === v ? "page" : "false"); }
-  if (view === "play") renderPlay(); else if (view === "rank") renderRank(); else renderMe();
+  for (const [g, id] of Object.entries(GAME_VIEW)) $(id).hidden = !(view === "play" && game === g);
+  for (const v of ["rank", "me"]) $("v-" + v).hidden = view !== v;
+  for (const v of ["play", "rank", "me"]) $("n-" + v).setAttribute("aria-current", view === v ? "page" : "false");
+  document.querySelectorAll("nav.games button[data-g]").forEach(b => b.setAttribute("aria-selected", b.dataset.g === game));
+  const nav = document.querySelector("nav.games"), sel = nav.querySelector('[aria-selected="true"]');
+  if (sel) {   // keep the chosen game's tab visible on narrow screens
+    const l = sel.offsetLeft - nav.offsetLeft, r = l + sel.offsetWidth;
+    if (l < nav.scrollLeft) nav.scrollLeft = l - 16; else if (r > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = r - nav.clientWidth + 16;
+  }
+  if (view === "play") { if (game === "mystery") renderPlay(); else window.MPG?.render(game); }
+  else if (view === "rank") renderRank(); else renderMe();
 }
 function go(v) {
   view = v;
-  const h = v === "play" ? "" : "#" + (v === "rank" ? "ranking" : "profile");
+  const h = v === "play" ? GAME_HASH[game] : "#" + (v === "rank" ? "ranking" : "profile");
   if (location.hash !== h) history.replaceState(null, "", h || location.pathname);
   if (v === "rank") loadBoard();
   if (v === "me") loadMe();
   render(); window.scrollTo(0, 0);
 }
-const viewFromHash = () => location.hash === "#ranking" ? "rank" : location.hash === "#profile" ? "me" : "play";
+function setGame(g) { game = g; go("play"); }
+function viewFromHash() {
+  const h = location.hash;
+  if (h === "#career") game = "career"; else if (h === "#higher") game = "hol"; else if (!h) game = "mystery";
+  return h === "#ranking" ? "rank" : h === "#profile" ? "me" : "play";
+}
 
 // ===================================================================== start-up
 async function start(hot) {
@@ -485,8 +508,9 @@ async function start(hot) {
   render();
   loadDaily();
   loadMe();
+  window.MPG?.ready?.();
   setInterval(() => {
-    if (!D || view !== "play" || mode !== "daily") return;
+    if (!D || view !== "play" || game !== "mystery" || mode !== "daily") return;
     const left = D.nextAt - Date.now();
     if (left <= 0) { D = null; loadDaily(); } else if ($("cd")) $("cd").textContent = countdown(left);
   }, 1000);
@@ -526,7 +550,8 @@ $("v-play").addEventListener("click", async e => {
 document.querySelectorAll("nav.bottom button").forEach(b => b.addEventListener("click", () => go(b.dataset.v)));
 $("seg").addEventListener("click", e => { const b = e.target.closest("button[data-b]"); if (b) { board = b.dataset.b; loadBoard(); } });
 $("v-rank").addEventListener("click", e => { if (e.target.id === "lbRetry") loadBoard(); });
-window.addEventListener("hashchange", () => { const v = viewFromHash(); if (v !== view) go(v); });
+window.addEventListener("hashchange", () => { const g = game, v = viewFromHash(); if (v !== view || g !== game) go(v); });
+document.querySelectorAll("nav.games button[data-g]").forEach(b => b.addEventListener("click", () => setGame(b.dataset.g)));
 
 const NAME_RX = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}_.\-]*$/u;
 $("claimBox").addEventListener("submit", async e => {
@@ -567,6 +592,14 @@ $("install").addEventListener("click", async () => {
   else $("iosTip").hidden = !$("iosTip").hidden;
 });
 window.addEventListener("appinstalled", () => { $("install").hidden = true; });
+
+// Bridge for games.js (Career Path, Higher or Lower, album & badges)
+window.MPX = {
+  get P() { return P; }, get C() { return C; }, get L() { return L; }, get D() { return D; }, get ME() { return ME; },
+  get view() { return view; }, get game() { return game; },
+  $, t, esc, num, load, save, flag, ctry, cont, fold, search, kitSVG, kitFor, clubKit, NEUTRAL, hashStr,
+  render: () => render(), dayOf: () => new Date().toISOString().slice(0, 10),
+};
 
 window.claude?.hot?.snapshot?.(() => ({ S, mode }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
