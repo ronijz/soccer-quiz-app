@@ -206,6 +206,16 @@ def short_club(name):
     return name
 
 
+# Greek/Cyrillic look-alike letters sometimes slip into Latin names on Wikidata ("Αrda Güler"
+# with a Greek Alpha), which would make the player impossible to find by typing.
+HOMOGLYPHS = str.maketrans("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧаеорсухіјАВЕКМНОРСТХ", "ABEZHIKMNOPTYXaeopcyxijABEKMHOPCTX")
+
+
+def latin(name):
+    has_latin = any("LATIN" in unicodedata.name(c, "") for c in name if c.isalpha())
+    return name.translate(HOMOGLYPHS) if has_latin else name
+
+
 def ascii_key(s):
     return unicodedata.normalize("NFD", s).encode("ascii", "ignore").decode().lower()
 
@@ -259,7 +269,7 @@ def get_clubs(P, ids):
             teams.add(t)
             P[qid(r, "p")]["clubs"].append((t, year(r, "s"), year(r, "e")))
     log(f"    {len(teams)} teams; reading team names, types and leagues...")
-    T = {t: {"label": None, "types": set(), "leagues": set()} for t in teams}
+    T = {t: {"label": None, "types": set(), "leagues": set(), "sports": set()} for t in teams}
     for part in chunks(sorted(teams), 300):
         for r in sparql(f"""SELECT ?t ?lab ?type WHERE {{ VALUES ?t {{ {values(part)} }}
               {label_clause('?t', '?lab')} OPTIONAL {{ ?t wdt:P31 ?type }} }}"""):
@@ -269,7 +279,27 @@ def get_clubs(P, ids):
         for r in sparql(f"""SELECT ?t ?lgLabel WHERE {{ VALUES ?t {{ {values(part)} }}
               ?t wdt:P118 ?lg . {label_clause('?lg', '?lgLabel')} FILTER(BOUND(?lgLabel)) }}"""):
             T[qid(r, "t")]["leagues"].add(val(r, "lgLabel"))
+        for r in sparql(f"""SELECT ?t ?s WHERE {{ VALUES ?t {{ {values(part)} }} ?t wdt:P641 ?s }}"""):
+            T[qid(r, "t")]["sports"].add(qid(r, "s"))
     return T
+
+
+# ---------------------------------------------------------------- 3b. fame
+# Raw sitelinks over-rate players with bot-made stubs in dozens of small Wikipedias
+# (e.g. many J-League players). Fame = pages in these major Wikipedias, then raw sitelinks.
+CORE_WIKIS = "en de fr es it pt nl pl ru ja zh ar tr ko sv uk cs hu ro el he fa id da no fi sr hr ca bg".split()
+
+
+def get_fame(ids, cand):
+    log(f"3b/6 Measuring fame in {len(CORE_WIKIS)} major Wikipedias...")
+    core = Counter()
+    wikis = " ".join(f"<https://{w}.wikipedia.org/>" for w in CORE_WIKIS)
+    for k, part in enumerate(chunks(ids, BATCH), 1):
+        if k % 10 == 1: log(f"    batch {k}/{-(-len(ids) // BATCH)}")
+        for r in sparql(f"""SELECT ?p (COUNT(?a) AS ?n) WHERE {{ VALUES ?p {{ {values(part)} }} VALUES ?w {{ {wikis} }}
+              ?a schema:about ?p ; schema:isPartOf ?w }} GROUP BY ?p"""):
+            core[qid(r, "p")] = int(val(r, "n"))
+    return {i: (core[i], cand[i]) for i in ids}
 
 
 # ---------------------------------------------------------------- 4. countries
@@ -314,6 +344,8 @@ def is_senior_club(t, T):
         return False
     if d["types"] & NATIONAL_TEAM_TYPES:
         return False
+    if d["sports"] and "Q2736" not in d["sports"]:
+        return False  # American football, basketball... (e.g. O. J. Simpson's teams)
     if re.search(r"\b(national|regional|representative|selection)\b.*\bteam\b|football team$", d["label"], re.I):
         return False  # Basque Country / Catalonia / Galicia selections are not clubs
     return not NOT_SENIOR.search(d["label"])
@@ -346,6 +378,8 @@ def main():
     ids = sorted(cand, key=lambda i: -cand[i])
     P = get_details(ids)
     T = get_clubs(P, ids)
+    fame = get_fame(ids, cand)
+    ids.sort(key=lambda i: (-fame[i][0], -fame[i][1]))
 
     cids = set()
     for d in P.values():
@@ -377,7 +411,7 @@ def main():
         cur_name = short_club(T[current]["label"]) if active and current else None
         if len(clubs) > MAX_CLUBS:  # keep the file small, but never drop the current club
             clubs = clubs[:MAX_CLUBS] if not cur_name or cur_name in clubs[:MAX_CLUBS] else clubs[:MAX_CLUBS - 1] + [cur_name]
-        rows.append({"qid": i, "sl": cand[i], "name": d["name"].strip(), "country": d["country"],
+        rows.append({"qid": i, "sl": fame[i], "name": latin(d["name"].strip()), "country": d["country"],
                      "pos": pos, "born": d["born"], "clubs": clubs, "active": active,
                      "current": current, "cur_name": cur_name,
                      "leagues": T[current]["leagues"] if current else set()})
@@ -409,7 +443,7 @@ def main():
         log(f"    Only {len(picked)} current / {len(legends)} past players found: "
             f"lower --min-sitelinks (now {MIN_SITELINKS}) to get more candidates.")
 
-    final = sorted(legends + picked, key=lambda r: -r["sl"])
+    final = sorted(legends + picked, key=lambda r: (-r["sl"][0], -r["sl"][1]))
 
     countries, nation_qid = {}, {}
     out = []

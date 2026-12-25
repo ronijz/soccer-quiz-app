@@ -341,14 +341,14 @@
 "es": "Inglaterra",
 "fr": "Angleterre"
 },
-"Ethiopia": {
-"flag": "🇪🇹",
+"Equatorial Guinea": {
+"flag": "🇬🇶",
 "cont": "AF",
-"en": "Ethiopia",
-"zh": "埃塞俄比亚",
-"hi": "इथियोपिया",
-"es": "Etiopía",
-"fr": "Éthiopie"
+"en": "Equatorial Guinea",
+"zh": "赤道几内亚",
+"hi": "भूमध्यरेखीय गिनी",
+"es": "Guinea Ecuatorial",
+"fr": "Guinée équatoriale"
 },
 "Faroe Islands": {
 "flag": "🇫🇴",
@@ -439,6 +439,15 @@
 "hi": "यूनान",
 "es": "Grecia",
 "fr": "Grèce"
+},
+"Guadeloupe": {
+"flag": "🇬🇵",
+"cont": "EU",
+"en": "Guadeloupe",
+"zh": "瓜德罗普",
+"hi": "गुआदेलूप",
+"es": "Guadalupe",
+"fr": "Guadeloupe"
 },
 "Guinea": {
 "flag": "🇬🇳",
@@ -665,6 +674,15 @@
 "es": "Lituania",
 "fr": "Lituanie"
 },
+"Luxembourg": {
+"flag": "🇱🇺",
+"cont": "EU",
+"en": "Luxembourg",
+"zh": "卢森堡",
+"hi": "लक्ज़मबर्ग",
+"es": "Luxemburgo",
+"fr": "Luxembourg"
+},
 "Malaysia": {
 "flag": "🇲🇾",
 "cont": "AS",
@@ -728,6 +746,15 @@
 "es": "Marruecos",
 "fr": "Maroc"
 },
+"Mozambique": {
+"flag": "🇲🇿",
+"cont": "AF",
+"en": "Mozambique",
+"zh": "莫桑比克",
+"hi": "मोज़ाम्बीक",
+"es": "Mozambique",
+"fr": "Mozambique"
+},
 "Netherlands": {
 "flag": "🇳🇱",
 "cont": "EU",
@@ -745,6 +772,15 @@
 "hi": "न्यूज़ीलैण्ड",
 "es": "Nueva Zelanda",
 "fr": "Nouvelle-Zélande"
+},
+"Niger": {
+"flag": "🇳🇪",
+"cont": "AF",
+"en": "Niger",
+"zh": "尼日尔",
+"hi": "नाइजर",
+"es": "Níger",
+"fr": "Niger"
 },
 "Nigeria": {
 "flag": "🇳🇬",
@@ -790,6 +826,15 @@
 "hi": "नॉर्वे",
 "es": "Noruega",
 "fr": "Norvège"
+},
+"Oman": {
+"flag": "🇴🇲",
+"cont": "AS",
+"en": "Oman",
+"zh": "阿曼",
+"hi": "ओमान",
+"es": "Omán",
+"fr": "Oman"
 },
 "Panama": {
 "flag": "🇵🇦",
@@ -1007,6 +1052,15 @@
 "es": "Siria",
 "fr": "Syrie"
 },
+"Tahiti": {
+"flag": "🏳",
+"cont": "EU",
+"en": "Tahiti",
+"zh": "塔希提岛",
+"hi": "ताहिती",
+"es": "Tahití",
+"fr": "Tahiti"
+},
 "Tanzania": {
 "flag": "🇹🇿",
 "cont": "AF",
@@ -1069,6 +1123,15 @@
 "hi": "तुर्की",
 "es": "Turquía",
 "fr": "Turquie"
+},
+"Turkmenistan": {
+"flag": "🇹🇲",
+"cont": "AS",
+"en": "Turkmenistan",
+"zh": "土库曼斯坦",
+"hi": "तुर्कमेनिस्तान",
+"es": "Turkmenistán",
+"fr": "Turkménistan"
 },
 "Ukraine": {
 "flag": "🇺🇦",

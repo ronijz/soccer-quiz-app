@@ -53,3 +53,16 @@ test("kit colours are valid", () => {
     }
   }
 });
+
+test("Latin names have no Greek/Cyrillic look-alike letters (they break search)", () => {
+  for (const [name] of P) {
+    if (/\p{Script=Latin}/u.test(name)) assert.ok(!/[\p{Script=Greek}\p{Script=Cyrillic}]/u.test(name), name);
+  }
+});
+
+test("Career Path and Higher or Lower have enough well-known players", () => {
+  const top = P.slice(0, 1500);
+  assert.ok(top.filter(p => p[4].split("|").length >= 4).length > 400);
+  const japan = top.filter(p => p[1] === "Japan").length;
+  assert.ok(japan < 200, `${japan} Japanese players in the top 1,500: fame ranking skewed again?`);
+});

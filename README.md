@@ -12,6 +12,7 @@ Live: https://soccerquiz-ron.netlify.app
 |---|---|
 | `index.html` | Page layout and styles |
 | `app.js` | Game logic in the browser (practice mode, search, screens, PWA) |
+| `games.js` | Career Path, Higher or Lower, sticker album and badges (all on the device, work offline) |
 | `i18n.js` | All interface text in 5 languages |
 | `players.json` | ~5,000 players: `["Name", "Country", "POS", 1987, "Club 1\|Club 2", 1]`, most famous first. The 6th field (current players only) is the position of their current club in the club list |
 | `kits.json` | Kit colours from Wikidata: `{"clubs": {"Club": ["#main", "#accent"]}, "nations": {...}}` (made by `build_players.py`) |
@@ -108,6 +109,19 @@ You always see your exact rank, even outside the Top 50.
 - Restoring a profile on a second device carries today's game over, so it can't be replayed.
 - No browser game is 100% cheat-proof (someone could play on a second account first to see the
   answer). The flags above catch the obvious cases; stronger checks can be added later.
+
+### More games (on the device, no account needed)
+
+- **Career Path** (`#career`): guess the player from his clubs in order. Two clubs to start, each miss shows
+  the next club, then nationality, position and birth year. 6 tries, up to 3 stars. A new career every day
+  (the same for everyone) plus an Endless mode. Picked from the 1,500 most famous players with 4+ clubs.
+- **Higher or Lower** (`#higher`): is the next player older or younger, did he play for more or fewer clubs,
+  is he more or less famous? One mistake ends the streak. Mixed or a single category; best streak per category.
+- **Sticker album & badges** (Profile): every player you guess in any game becomes a sticker (gold = top 300).
+  13 badges, e.g. Sniper (Daily in 1–2 tries), On fire (7-day run), Globetrotter (5 continents), Unstoppable
+  (25 in a row in Higher or Lower). Stored on the device (`localStorage`).
+
+Fame = pages in ~30 major Wikipedias (bot-made stubs in small Wikipedias don't count), then total pages.
 
 ## Test
 
